@@ -23,6 +23,7 @@ Uso:
 """
 
 import argparse
+import functools
 import math
 import os
 import statistics
@@ -49,6 +50,9 @@ ROTAS = [
 # Estações ligadas a uma só outra: de lá a barca só vai para aquele lugar, e só
 # de lá chega.
 LIGACAO_UNICA = {"Cocotá": "Praça XV"}
+# Sem saber de onde a barca saiu, uma estação de ligação única só é destino
+# possível se a barca estiver a até esta distância da linha que leva a ela.
+DISTANCIA_MAX_LINHA_UNICA_M = 1000
 
 
 def ligacao_possivel(origem, destino):
@@ -284,14 +288,30 @@ class Previsor:
         return self._cache[mmsi][1]
 
 
+@functools.lru_cache(maxsize=None)
+def linhas_osm():
+    import estimativa  # ele importa este módulo: por isso a importação é aqui
+    return estimativa.carregar()
+
+
+def na_linha(estacao, outra, p):
+    """A posição está junto da linha de barca entre as duas estações?"""
+    return any({r.de, r.para} == {estacao, outra}
+               and r.projetar(p.lat, p.lon)[0] <= DISTANCIA_MAX_LINHA_UNICA_M
+               for r in linhas_osm())
+
+
 def destinos_possiveis(origem, p, viagens):
     if origem:
         pares = ROTAS + [(v.origem, v.destino) for v in viagens]
         destinos = ({b for a, b in pares if a == origem}
                     | {a for a, b in ROTAS if b == origem})
         return {d for d in destinos if ligacao_possivel(origem, d)}
-    # Origem desconhecida: qualquer estação da mesma baía.
-    return {n for n, pos in base.STATIONS.items() if distancia((p.lat, p.lon), pos) < 40000}
+    # Origem desconhecida: qualquer estação da mesma baía. A de ligação única só
+    # entra se a barca estiver na linha que leva até ela.
+    return {n for n, pos in base.STATIONS.items()
+            if distancia((p.lat, p.lon), pos) < 40000
+            and (n not in LIGACAO_UNICA or na_linha(n, LIGACAO_UNICA[n], p))}
 
 
 def estimar(mmsi, origem, trecho, viagens):
