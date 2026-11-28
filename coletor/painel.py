@@ -60,6 +60,10 @@ PONTOS_TRILHA = 240
 DISTANCIA_MINIMA_TRILHA_M = 15
 BURACO_TRILHA_S = 600      # sem sinal por mais que isso, a trilha é interrompida
 HORAS_DE_TRILHA = 6        # ao restaurar do histórico
+# O mapa desenha só a viagem mais recente de cada embarcação.
+AFASTAMENTO_MINIMO_VIAGEM_M = 800   # menos que isso é manobra, não outra viagem
+BURACO_ENTRE_VIAGENS_S = 20 * 60    # silêncio maior que este separa viagens
+DURACAO_MAXIMA_TRILHA_S = 90 * 60
 # Barcas ficam no mapa com a última posição conhecida; as demais saem depois disto.
 ESQUECER_OUTRAS_APOS_S = 24 * 3600
 ARQUIVO_MAPA = Path("barcas_mapa.json")  # posições do mapa, para sobreviver a reinícios
@@ -78,6 +82,33 @@ def segmentos(trilha):
         partes[-1].append((lat, lon))
         anterior = ts
     return partes
+
+
+def ultima_viagem(trilha):
+    """Pontos da viagem mais recente: a que está em curso ou, se a embarcação está
+    numa estação, a que a trouxe até ela."""
+    pontos = list(trilha)
+    i = len(pontos) - 1
+    while i >= 0 and base.station_at(*pontos[i][:2]):  # parada atual
+        i -= 1
+    if i < 0:
+        return pontos[-1:]
+    fim = pontos[i][2]
+    while i >= 0:
+        lat, lon, ts = pontos[i]
+        na_estacao = base.station_at(lat, lon)
+        # O ponto de uma estação guarda a última vez em que foi vista ali, então o
+        # intervalo antes de ela chegar não diz nada.
+        if i + 1 < len(pontos) and not base.station_at(*pontos[i + 1][:2]):
+            if pontos[i + 1][2] - ts > BURACO_ENTRE_VIAGENS_S:
+                break
+        if not na_estacao and fim - ts > DURACAO_MAXIMA_TRILHA_S:
+            break
+        if na_estacao and any(base.haversine_m(lat, lon, *q[:2]) >= AFASTAMENTO_MINIMO_VIAGEM_M
+                              for q in pontos[i + 1:]):
+            return pontos[i:]  # saída vista: a viagem começa aqui
+        i -= 1
+    return pontos[i + 1:]
 
 
 class PainelTracker(base.Tracker):
@@ -280,7 +311,7 @@ class PainelTracker(base.Tracker):
                 item["posicao"] = {
                     "lat": e["lat"], "lon": e["lon"], "vel": e["vel"], "rumo": e["rumo"],
                     "estacao": e["estacao"], "idade_s": int(agora - e["visto"]),
-                    "visto": e["visto"], "trilha": segmentos(e["trilha"]),
+                    "visto": e["visto"], "trilha": segmentos(ultima_viagem(e["trilha"])),
                 }
             lista.append(item)
         lista.sort(key=lambda i: (not i["barca"], i["nome"] or "~", i["mmsi"]))
