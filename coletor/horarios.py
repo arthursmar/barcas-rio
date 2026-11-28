@@ -49,9 +49,14 @@ def tipo_do_dia(dia):
     return TIPOS_DIA[max(0, dia.weekday() - 4)]
 
 
-def partida(pontos):
-    """Instante da saída: o último ponto parado, sem recuar mais de 30 s."""
-    return max(pontos[0].ts, pontos[1].ts - 30) if len(pontos) > 1 else pontos[0].ts
+partida = previsao.partida
+saida_de, chegada_de, duracao = previsao.saida_de, previsao.chegada_de, previsao.duracao
+
+
+def duracoes_de(viagens):
+    """Tempos de viagem em ordem; sem posição no caminho, só se não houver outro."""
+    medidas = [v for v in viagens if getattr(v, "medida", True)] or viagens
+    return sorted(map(duracao, medidas))
 
 
 def momento(ts):
@@ -88,22 +93,32 @@ def reamostrar(pontos, n=PONTOS_TRACADO):
     return saida, total
 
 
-def aprender_rotas(viagens):
+def por_rota(viagens):
     grupos = {}
     for v in viagens:
         grupos.setdefault((v.origem, v.destino), []).append(v)
+    return grupos
+
+
+def aprender_rotas(viagens, tempos=None):
+    """`viagens` desenham o traçado; `tempos` (por padrão as mesmas) medem a duração."""
+    completas, grupos = por_rota(viagens), por_rota(viagens if tempos is None else tempos)
     rotas = {}
-    for rota, lista in grupos.items():
-        lista = lista[-previsao.VIAGENS_POR_ROTA:]
+    for rota, todas in grupos.items():
+        lista = completas.get(rota, [])[-previsao.VIAGENS_POR_ROTA:]
         amostras = [reamostrar(v.pontos) for v in lista]
-        duracoes = sorted(v.pontos[-1].ts - partida(v.pontos) for v in lista)
+        recentes = todas[-previsao.VIAGENS_POR_ROTA:]
+        duracoes = duracoes_de(recentes)
+        ultima = ([v for v in recentes if getattr(v, "medida", True)] or recentes)[-1]
         rotas[rota] = {
-            "viagens": len(grupos[rota]),
+            "viagens": len(todas),
+            "ultima": chegada_de(ultima),
+            "ultima_duracao": duracao(ultima),
             # mediana ponto a ponto: ignora desvios ocasionais
             "tracado": [(round(statistics.median(a[i][0] for a, _ in amostras), 5),
                          round(statistics.median(a[i][1] for a, _ in amostras), 5))
-                        for i in range(PONTOS_TRACADO)],
-            "km": statistics.median(total for _, total in amostras) / 1000,
+                        for i in range(PONTOS_TRACADO)] if amostras else [],
+            "km": statistics.median(total for _, total in amostras) / 1000 if amostras else None,
             "duracao": statistics.median(duracoes),
             "duracao_min": previsao.quantil(duracoes, 0.2),
             "duracao_max": previsao.quantil(duracoes, 0.8),
@@ -157,7 +172,7 @@ def aprender_grade(viagens, cobertura):
 
     grupos = {}
     for v in viagens:
-        dia, minuto = momento(partida(v.pontos))
+        dia, minuto = momento(saida_de(v))
         grupos.setdefault((tipo_do_dia(dia), v.origem, v.destino), []).append((minuto, dia, v))
 
     grade = []
@@ -185,7 +200,7 @@ def aprender_grade(viagens, cobertura):
                 pesos[v.mmsi] += PESO_POR_VEZ ** idade
                 vezes[v.mmsi] += 1
             barca = pesos.most_common(1)[0][0]
-            duracoes = sorted(v.pontos[-1].ts - partida(v.pontos) for _, _, v in lista)
+            duracoes = duracoes_de([v for _, _, v in lista])
             grade.append(Horario(
                 tipo, origem, destino, minuto, len(dias), len(observados),
                 barca, vezes[barca], dict(vezes), statistics.median(duracoes),
@@ -195,10 +210,17 @@ def aprender_grade(viagens, cobertura):
 
 def saidas_registradas(previsor, barcas, desde):
     """(instante, origem, destino ou None) das partidas já vistas, inclusive em curso."""
-    saidas = [(partida(v.pontos), v.origem, v.destino) for v in previsor.viagens
-              if v.mmsi in barcas and v.pontos[-1].ts >= desde]
+    saidas = [(saida_de(v), v.origem, v.destino) for v in previsor.travessias(barcas)
+              if v.chegada >= desde]
     for mmsi, seg in previsor.barcos.items():
-        if mmsi in barcas and seg.origem and len(seg.trecho) > 1:
+        if mmsi in barcas and not seg.origem and seg.parada and seg.caminho:
+            # Saiu e o sinal falhou depois: a partida continua valendo.
+            (origem, antes), saindo = seg.parada, seg.caminho[0]
+            quando = previsao.saida_projetada(origem, antes, saindo,
+                                              previsao.velocidade_ms(seg.caminho))
+            if quando >= desde:
+                saidas.append((quando, origem, None))
+        elif mmsi in barcas and seg.origem and len(seg.trecho) > 1:
             r = previsor.prever(mmsi, barcas, agora=seg.trecho[-1].ts)
             destino = r.get("destino") if r and r.get("confianca") != "baixa" else None
             saidas.append((partida(seg.trecho), seg.origem, destino))
@@ -255,7 +277,7 @@ def avaliar_grade(viagens, cobertura, cache=None, ultimos_dias=None):
     """
     por_dia = {}
     for v in viagens:
-        por_dia.setdefault(momento(partida(v.pontos))[0], []).append(v)
+        por_dia.setdefault(momento(saida_de(v))[0], []).append(v)
     total = _placar_vazio()
     dias = sorted(por_dia)
     for dia in dias if ultimos_dias is None else dias[-ultimos_dias:]:
@@ -282,9 +304,9 @@ def _avaliar_dia(dia, viagens, antes, cobertura):
     if not grade:
         return r
     usados = set()
-    for v in sorted(viagens, key=lambda v: v.pontos[0].ts):
+    for v in sorted(viagens, key=saida_de):
         r["partidas"] += 1
-        minuto = momento(partida(v.pontos))[1]
+        minuto = momento(saida_de(v))[1]
         perto = [(abs(h.minuto - minuto), i) for i, h in enumerate(grade)
                  if i not in usados and h.tipo == tipo_do_dia(dia)
                  and (h.origem, h.destino) == (v.origem, v.destino)
@@ -298,8 +320,7 @@ def _avaliar_dia(dia, viagens, antes, cobertura):
                         if (a.origem, a.destino) == (v.origem, v.destino)).most_common(1)[0][0]
         r["previstas"] += 1
         r["erro_min"].append(erro)
-        r["erro_duracao_min"].append(
-            abs(h.duracao - (v.pontos[-1].ts - partida(v.pontos))) / 60)
+        r["erro_duracao_min"].append(abs(h.duracao - duracao(v)) / 60)
         r["barca_certa"] += h.barca == v.mmsi
         r["barca_mais_comum_certa"] += comum == v.mmsi
     return r
@@ -319,7 +340,7 @@ def main():
     barcas = base.Tracker().barcas
     hist = historico.Historico()
     previsor = previsao.Previsor.do_historico(hist)
-    viagens = [v for v in previsor.viagens if v.mmsi in barcas]
+    viagens = previsor.travessias(barcas)
     nome = lambda m: barcas.get(m) or m
 
     if args.avaliar:
@@ -336,7 +357,7 @@ def main():
         print(f"  (chutando a mais comum da rota: {100 * r['barca_mais_comum_certa'] / n:.0f}%)")
         return
 
-    rotas = aprender_rotas(viagens)
+    rotas = aprender_rotas([v for v in previsor.viagens if v.mmsi in barcas], viagens)
     if not rotas:
         print("Nenhuma travessia completa registrada ainda.")
     else:

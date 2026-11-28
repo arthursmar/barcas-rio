@@ -4,6 +4,10 @@ Previsão de chegada das barcas.
 
 Como funciona:
   1. Separa o histórico em viagens (parou numa estação -> parou em outra).
+     Para o tempo de viagem basta a barca ter sido vista numa estação e depois em
+     outra, mesmo com o sinal falhando: a hora da saída e a da chegada são
+     projetadas a partir das posições vistas mais perto de cada uma. Essas
+     travessias não têm traçado e não servem para comparar posições.
   2. Para uma barca em movimento, procura viagens passadas que passaram perto
      da posição atual, no mesmo rumo. O destino é o mais frequente entre elas e
      o tempo restante é a mediana do que faltava para cada uma chegar.
@@ -32,6 +36,9 @@ import barcas_rio_ais as base
 import historico
 
 Viagem = namedtuple("Viagem", "mmsi origem destino pontos")  # chegada = pontos[-1].ts
+# Vista numa estação e depois em outra. medida: houve posição no caminho (sem
+# nenhuma, só se sabe um tempo máximo).
+Travessia = namedtuple("Travessia", "mmsi origem destino saida chegada medida")
 
 ROTAS = [
     ("Praça XV", "Arariboia"), ("Praça XV", "Charitas"),
@@ -54,6 +61,10 @@ INTERVALO_MAX_S = 900           # buraco maior que isso invalida a viagem
 INTERVALO_MAX_CHEGADA_S = 240   # idem, logo antes da chegada (hora imprecisa)
 DURACAO_MAX_S = 3 * 3600
 VELOCIDADE_MAX_MS = 30          # salto mais rápido que isso é erro de posição
+# Travessia sem o caminho completo: acima deste tempo a barca pode ter parado em
+# outro lugar ou ido e voltado sem ser vista.
+VELOCIDADE_MINIMA_NOS = 6
+FOLGA_TRAVESSIA_S = 600
 
 # Comparação com viagens passadas
 DISTANCIA_MAX_M = 300
@@ -91,6 +102,48 @@ def diferenca_rumo(a, b):
     return abs((a - b + 180) % 360 - 180)
 
 
+def partida(pontos):
+    """Instante da saída: o último ponto parado, sem recuar mais de 30 s."""
+    return max(pontos[0].ts, pontos[1].ts - 30) if len(pontos) > 1 else pontos[0].ts
+
+
+def saida_de(v):
+    return v.saida if isinstance(v, Travessia) else partida(v.pontos)
+
+
+def chegada_de(v):
+    return v.chegada if isinstance(v, Travessia) else v.pontos[-1].ts
+
+
+def duracao(v):
+    return chegada_de(v) - saida_de(v)
+
+
+def velocidade_ms(pontos):
+    rapidos = [p.sog for p in pontos if p.sog is not None and p.sog >= 5]
+    return (statistics.median(rapidos) if rapidos else VELOCIDADE_PADRAO_NOS) * 0.514444
+
+
+def tempo_ate(estacao, p, velocidade):
+    """Segundos entre a estação e o ponto p, com metade da manobra."""
+    return distancia((p.lat, p.lon), base.STATIONS[estacao]) / velocidade + MANOBRA_S / 2
+
+
+def saida_projetada(origem, parada, saindo, velocidade):
+    """Entre o último sinal parado e o primeiro navegando, a hora provável da saída."""
+    return min(saindo.ts, max(parada.ts, saindo.ts - tempo_ate(origem, saindo, velocidade)))
+
+
+def chegada_projetada(destino, ultimo, parada, velocidade):
+    """Entre o último sinal navegando e o primeiro parado, a hora provável da chegada."""
+    return max(ultimo.ts, min(parada.ts, ultimo.ts + tempo_ate(destino, ultimo, velocidade)))
+
+
+def tempo_maximo(origem, destino):
+    metros = distancia(base.STATIONS[origem], base.STATIONS[destino]) * FATOR_DESVIO
+    return min(DURACAO_MAX_S, metros / (VELOCIDADE_MINIMA_NOS * 0.514444) + FOLGA_TRAVESSIA_S)
+
+
 def passagem_proxima(p, pontos):
     """Quando a viagem `pontos` passou mais perto de p, no mesmo rumo.
 
@@ -122,8 +175,42 @@ class Segmentador:
         self.mmsi = mmsi
         self.origem = None   # última estação onde parou
         self.trecho = []     # pontos desde a última parada
+        # Acompanhamento que resiste à falta de sinal, para medir o tempo de viagem.
+        self.anterior = None  # último ponto recebido
+        self.parada = None    # (estação, último ponto parado nela)
+        self.caminho = []     # pontos navegando desde essa parada
+        self.travessia = None  # concluída no último ponto
+
+    def _acompanhar(self, p):
+        ant, self.anterior, self.travessia = self.anterior, p, None
+        if ant and distancia((ant.lat, ant.lon), (p.lat, p.lon)) > \
+                500 + VELOCIDADE_MAX_MS * (p.ts - ant.ts):
+            self.parada, self.caminho = None, []
+        estacao = parado_em(p)
+        if not estacao:
+            if self.parada:
+                self.caminho.append(p)
+                if p.ts - self.parada[1].ts > DURACAO_MAX_S:
+                    self.parada, self.caminho = None, []
+            return
+        parada, caminho = self.parada, self.caminho
+        self.parada, self.caminho = (estacao, p), []
+        if not parada or parada[0] == estacao:
+            return
+        origem, antes = parada
+        rota = (origem, estacao)
+        if ((rota not in ROTAS and rota[::-1] not in ROTAS)
+                or p.ts - antes.ts > tempo_maximo(origem, estacao)):
+            return
+        saida, chegada = antes.ts, p.ts
+        if caminho:
+            v = velocidade_ms(caminho)
+            saida = saida_projetada(origem, antes, caminho[0], v)
+            chegada = chegada_projetada(estacao, caminho[-1], p, v)
+        self.travessia = Travessia(self.mmsi, origem, estacao, saida, chegada, bool(caminho))
 
     def alimentar(self, p):
+        self._acompanhar(p)
         if self.trecho:
             ant = self.trecho[-1]
             salto = distancia((ant.lat, ant.lon), (p.lat, p.lon))
@@ -150,7 +237,8 @@ class Segmentador:
 class Previsor:
     def __init__(self):
         self.barcos = {}   # mmsi -> Segmentador
-        self.viagens = []
+        self.viagens = []        # com o caminho inteiro, para comparar posições
+        self.vistas = []         # todas as travessias, para medir tempos
         self.cobertura = set()   # faixas de 15 min em que houve coleta
         self._cache = {}
 
@@ -160,7 +248,11 @@ class Previsor:
         for mmsi, p in hist.ler(desde=time.time() - DIAS_DE_HISTORICO * 86400):
             previsor.alimentar(mmsi, p)
         previsor.viagens.sort(key=lambda v: v.pontos[-1].ts)
+        previsor.vistas.sort(key=chegada_de)
         return previsor
+
+    def travessias(self, barcas=None):
+        return [t for t in self.vistas if barcas is None or t.mmsi in barcas]
 
     def alimentar(self, mmsi, p):
         self.cobertura.add(int(p.ts // 900))
@@ -170,6 +262,11 @@ class Previsor:
         viagem = seg.alimentar(p)
         if viagem:
             self.viagens.append(viagem)
+        if seg.travessia:
+            self.vistas.append(seg.travessia)
+        elif viagem:  # fora das rotas conhecidas, mas vista do começo ao fim
+            self.vistas.append(Travessia(mmsi, viagem.origem, viagem.destino,
+                                         saida_de(viagem), chegada_de(viagem), True))
         return viagem
 
     def prever(self, mmsi, barcas, agora=None, idade_max=POSICAO_VELHA_S):

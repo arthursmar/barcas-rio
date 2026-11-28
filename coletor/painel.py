@@ -89,7 +89,7 @@ class PainelTracker(base.Tracker):
         self.mensagens = 0
         self.ultima_mensagem = None
         self.previsor = previsao.Previsor.do_historico(self.historico)
-        self._aprendido = (None, {}, [])
+        self._aprendido = (None, {}, [], [])
         self.placar = acerto.Placar()
         self.linhas_osm = estimativa.carregar()
         self._gravado = (0, None)  # (instante da consulta, totais do banco)
@@ -145,13 +145,15 @@ class PainelTracker(base.Tracker):
             print(f"Aviso: não consegui salvar {ARQUIVO_MAPA}: {e}", file=sys.stderr)
 
     def aprendido(self, agora):
-        """Rotas e horários; só recalcula quando entra viagem nova ou muda o dia."""
-        chave = (len(self.previsor.viagens), len(self.barcas), horarios.momento(agora)[0])
+        """Rotas, horários e travessias; só recalcula com viagem nova ou outro dia."""
+        chave = (len(self.previsor.viagens), len(self.previsor.vistas), len(self.barcas),
+                 horarios.momento(agora)[0])
         if self._aprendido[0] != chave:
             viagens = [v for v in self.previsor.viagens if v.mmsi in self.barcas]
-            self._aprendido = (chave, horarios.aprender_rotas(viagens),
-                               horarios.aprender_grade(viagens, self.previsor.cobertura))
-        return self._aprendido[1], self._aprendido[2]
+            tempos = self.previsor.travessias(self.barcas)
+            self._aprendido = (chave, horarios.aprender_rotas(viagens, tempos),
+                               horarios.aprender_grade(tempos, self.previsor.cobertura), tempos)
+        return self._aprendido[1:]
 
     def partidas(self, grade, agora):
         saidas = horarios.saidas_registradas(self.previsor, self.barcas, agora - 3600)
@@ -163,14 +165,18 @@ class PainelTracker(base.Tracker):
         return previstas
 
     def registrar_aprendizado(self, dados, agora):
-        rotas, grade = self.aprendido(agora)
+        rotas, grade, tempos = self.aprendido(agora)
         dados["rotas"] = [{"origem": a, "destino": b, "tracado": r["tracado"],
-                           "viagens": r["viagens"], "duracao_s": r["duracao"]}
+                           "viagens": r["viagens"], "duracao_s": r["duracao"],
+                           "duracao_min_s": r["duracao_min"], "duracao_max_s": r["duracao_max"],
+                           "ultima": r["ultima"], "ultima_duracao_s": r["ultima_duracao"]}
                           for (a, b), r in rotas.items()]
+        dados["viagens_registradas"] = len(tempos)
         dados["horarios_aprendidos"] = len(grade)
         dados["partidas"] = self.partidas(grade, agora)
         dados["acerto"] = self.placar.atualizar(
-            [v for v in self.previsor.viagens if v.mmsi in self.barcas], self.previsor.cobertura)
+            [v for v in self.previsor.viagens if v.mmsi in self.barcas], self.previsor.cobertura,
+            tempos=tempos)
         if agora - self._gravado[0] >= 10:
             self._gravado = (agora, self.historico.totais())
         posicoes, desde = self._gravado[1]
@@ -282,7 +288,6 @@ class PainelTracker(base.Tracker):
         return self.registrar_aprendizado({
             "conexao": conexao,
             "agora": agora,
-            "viagens_registradas": sum(v.mmsi in self.barcas for v in self.previsor.viagens),
             "mensagens": self.mensagens,
             "ultima_mensagem_s": None if self.ultima_mensagem is None else int(agora - self.ultima_mensagem),
             "caixas": caixas,

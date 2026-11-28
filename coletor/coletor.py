@@ -15,6 +15,9 @@ Opcionais:
 
 O disco do servidor é temporário: a cada partida o histórico é refeito a partir
 do banco e da fila.
+
+Para juntar o histórico de outro painel, ponha o arquivo .db dele (e o .db-wal, se
+houver) ao lado deste arquivo. Posições que o banco já tem não entram de novo.
 """
 
 import asyncio
@@ -41,7 +44,8 @@ SEMENTE = Path(__file__).resolve().with_name("semente.db")
 def variavel(*nomes):
     for nome in nomes:
         if os.environ.get(nome):
-            return os.environ[nome].strip()
+            # Aspas copiadas junto com o valor não fazem parte dele.
+            return os.environ[nome].strip().strip("\"'").strip()
     sys.exit(f"Falta a variável {' ou '.join(nomes)} no projeto.")
 
 
@@ -80,6 +84,11 @@ def preparar(n):
     semeadas = n.semear(SEMENTE)
     if semeadas:
         nuvem.avisar(f"{semeadas} posições iniciais levadas ao banco")
+    # Históricos trazidos de outros painéis: qualquer .db posto ao lado deste arquivo.
+    for arquivo in sorted(SEMENTE.parent.glob("*.db")):
+        if arquivo != SEMENTE:
+            n._tentar(f"juntar {arquivo.name}", lambda: nuvem.avisar(
+                "{}: {} posições lidas, {} novas".format(arquivo.name, *n.importar(arquivo))))
     base.MMSI_FILE.write_text(json.dumps(n.ler_barcas(), ensure_ascii=False), encoding="utf-8")
     linhas = n.ler_historico(time.time() - previsao.DIAS_DE_HISTORICO * 86400)
     local = historico.Historico()
@@ -94,10 +103,13 @@ def main():
     if motivo:
         sys.exit(f"AISSTREAM_API_KEY inválida. {motivo}")
     intervalo = max(5, int(os.environ.get("BARCAS_INTERVALO_S") or 20))
+    endereco_banco = variavel("DATABASE_URL", "POSTGRES_URL")
+    if not endereco_banco.startswith(("postgresql://", "postgres://")):
+        sys.exit("DATABASE_URL deve começar com postgresql:// (copie só o endereço, sem 'psql').")
     n = nuvem.Nuvem(
         nuvem.Redis(variavel("UPSTASH_REDIS_REST_URL", "KV_REST_API_URL"),
                     variavel("UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_TOKEN")),
-        nuvem.Banco(variavel("DATABASE_URL", "POSTGRES_URL")),
+        nuvem.Banco(endereco_banco),
         intervalo_s=intervalo,
         envios_por_dia=max(1, int(os.environ.get("BARCAS_ENVIOS_POR_DIA") or 4)))
 
@@ -138,6 +150,8 @@ def main():
             p, {"BoundingBoxes": caixas, "FilterMessageTypes": painel.TIPOS_MENSAGEM}))
     except KeyboardInterrupt:
         print("\nEncerrando.")
+    except nuvem.ErroNuvem as e:
+        sys.exit(f"[nuvem] parando: {e}")
     finally:
         signal.signal(signal.SIGTERM, signal.SIG_IGN)  # deixa terminar de guardar
         n.parar.set()

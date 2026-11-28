@@ -49,9 +49,12 @@ class Placar:
         self._chave = None
         self._resumo = None
 
-    def atualizar(self, viagens, cobertura, por_vez=2):
-        """`viagens` são as das barcas. Devolve o resumo para o painel."""
+    def atualizar(self, viagens, cobertura, por_vez=2, tempos=None):
+        """`viagens` são as das barcas; `tempos`, todas as travessias delas.
+
+        Devolve o resumo para o painel."""
         viagens = sorted(viagens, key=lambda v: v.pontos[-1].ts)
+        tempos = viagens if tempos is None else tempos
         recentes = viagens[-VIAGENS_MEDIDAS:]
         chaves = {(v.mmsi, v.pontos[-1].ts): v for v in recentes}
         faltam = [k for k in chaves if k not in self.medidas]
@@ -63,10 +66,10 @@ class Placar:
             del self.medidas[k]
 
         pendentes = max(0, len(faltam) - por_vez)
-        chave = (len(viagens), len(self.medidas), pendentes)
+        chave = (len(viagens), len(tempos), len(self.medidas), pendentes)
         if chave != self._chave:
             self._chave = chave
-            self._resumo = self._montar(viagens, cobertura, pendentes)
+            self._resumo = self._montar(tempos, cobertura, pendentes)
         return self._resumo
 
     def _montar(self, viagens, cobertura, pendentes):

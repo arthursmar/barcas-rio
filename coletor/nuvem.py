@@ -10,11 +10,14 @@ o banco ignora posições repetidas (mesmo MMSI e mesmo instante).
 """
 
 import base64
+import bisect
 import gzip
 import json
 import os
+import shutil
 import signal
 import sqlite3
+import tempfile
 import threading
 import time
 import urllib.error
@@ -22,6 +25,7 @@ import urllib.request
 import uuid
 from collections import deque
 from itertools import islice
+from urllib.parse import urlsplit
 
 FILA = "barcas:fila"
 ESTADO = "barcas:estado"
@@ -31,6 +35,8 @@ MMSI = "barcas:mmsi"
 LOTE = 500                    # posições por comando
 PENDENTES_MAX = 100_000       # em memória, se o Redis ficar fora do ar
 REPETIR_ENVIO_S = 900         # depois de falha no banco
+MESMA_MENSAGEM_S = 120        # dois painéis anotam a mesma mensagem em horas próximas
+PARADO_S = 30                 # barco parado: uma posição a cada tanto (como no histórico)
 
 # Só renova ou solta a trava quem é o dono dela.
 RENOVAR = ("if redis.call('get',KEYS[1])==ARGV[1] then "
@@ -54,17 +60,41 @@ class Redis:
     def __call__(self, *comando):
         pedido = urllib.request.Request(
             self.url, data=json.dumps(comando).encode("utf-8"),
-            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
+            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json",
+                     "User-Agent": "barcas-rio"})
         try:
             with urllib.request.urlopen(pedido, timeout=15) as r:
                 resposta = json.load(r)
         except urllib.error.HTTPError as e:
-            raise ErroNuvem(f"o Redis respondeu {e.code}") from None
+            raise ErroNuvem(f"o Redis respondeu {e.code}: {self._motivo(e)}") from None
         except (OSError, ValueError) as e:
             raise ErroNuvem(f"Redis inacessível ({type(e).__name__})") from None
         if "error" in resposta:
             raise ErroNuvem(f"Redis: {str(resposta['error'])[:200]}")
         return resposta.get("result")
+
+    def _motivo(self, erro):
+        """O que o servidor alegou, sem o token, e o que conferir."""
+        try:
+            texto = erro.read(2000).decode("utf-8", "replace")
+        except OSError:
+            texto = ""
+        try:
+            texto = str(json.loads(texto)["error"])
+        except (ValueError, KeyError, TypeError):
+            pass
+        if self.token:
+            texto = texto.replace(self.token, "***")
+        texto = " ".join(texto.split())[:300] or "sem explicação"
+        dicas = []
+        if not (urlsplit(self.url).hostname or "").endswith(".upstash.io"):
+            dicas.append("confira UPSTASH_REDIS_REST_URL: é a URL REST, terminada em .upstash.io")
+        if "NOPERM" in texto:
+            dicas.append("o token parece ser o somente leitura: use em "
+                         "UPSTASH_REDIS_REST_TOKEN o token completo")
+        elif erro.code in (401, 403):
+            dicas.append("confira se UPSTASH_REDIS_REST_TOKEN é o token completo deste mesmo banco")
+        return "".join([texto] + [f" | {d}" for d in dicas])
 
 
 class Banco:
@@ -134,6 +164,49 @@ def linha_valida(texto):
     except (ValueError, TypeError):
         pass
     return None
+
+
+def ler_arquivo(caminho):
+    """As posições do histórico (barcas_historico.db) trazido de um painel."""
+    # Lê uma cópia: para aproveitar o -wal, o SQLite precisa escrever ao lado.
+    with tempfile.TemporaryDirectory() as pasta:
+        copia = os.path.join(pasta, "historico.db")
+        shutil.copyfile(str(caminho), copia)
+        if os.path.exists(f"{caminho}-wal"):
+            shutil.copyfile(f"{caminho}-wal", copia + "-wal")
+        origem = sqlite3.connect(copia)
+        try:
+            linhas = origem.execute("SELECT mmsi, ts, lat, lon, sog, cog FROM posicoes").fetchall()
+        finally:
+            origem.close()
+    return [x for x in (linha_valida(json.dumps(r)) for r in linhas) if x]
+
+
+def posicoes_novas(existentes, candidatas):
+    """
+    As candidatas que o histórico ainda não tem. É a mesma posição quando o barco
+    é o mesmo e: o instante é igual; ou os dados são idênticos e as horas
+    próximas; ou ele está parado nas duas, com menos de PARADO_S entre elas.
+    """
+    por_barco = {}
+    for r in sorted(existentes, key=lambda r: r[1]):
+        horas, linhas = por_barco.setdefault(r[0], ([], []))
+        horas.append(r[1])
+        linhas.append(r)
+
+    def parado(r):
+        return r[4] is not None and r[4] < 1
+
+    novas = {}
+    for r in candidatas:
+        horas, linhas = por_barco.get(r[0], ([], []))
+        perto = linhas[bisect.bisect_left(horas, r[1] - MESMA_MENSAGEM_S):
+                       bisect.bisect_right(horas, r[1] + MESMA_MENSAGEM_S)]
+        if not any(e[1] == r[1] or tuple(e[2:]) == tuple(r[2:])
+                   or (parado(e) and parado(r) and abs(e[1] - r[1]) < PARADO_S)
+                   for e in perto):
+            novas[(r[0], r[1])] = r
+    return sorted(novas.values(), key=lambda r: r[1])
 
 
 class Nuvem:
@@ -216,6 +289,17 @@ class Nuvem:
         # Numa só transação: ou entra tudo, ou tenta de novo na próxima partida.
         self.banco.gravar(linhas)
         return len(linhas)
+
+    def importar(self, arquivo):
+        """Junta ao banco o histórico de outro painel. Devolve (lidas, novas)."""
+        linhas = ler_arquivo(arquivo)
+        if not linhas:
+            return 0, 0
+        desde = min(r[1] for r in linhas) - MESMA_MENSAGEM_S
+        novas = posicoes_novas(self.ler_historico(desde), linhas)
+        if novas:
+            self.banco.gravar(novas)  # repetir numa próxima partida não duplica
+        return len(linhas), len(novas)
 
     def ler_barcas(self):
         guardadas = dict(self.banco.barcas())
