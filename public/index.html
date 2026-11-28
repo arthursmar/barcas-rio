@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barcas Rio — AIS ao vivo</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root { --fundo:#fff; --texto:#17212b; --suave:#5d6b78; --linha:#dde3e8; --barca:#0a63c9; --outra:#7b8794; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo:#141a20; --texto:#e6edf3; --suave:#9aa8b5; --linha:#2b353f; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font:14px/1.4 system-ui, sans-serif; background:var(--fundo); color:var(--texto); }
+  body { display:flex; }
+  aside { width:300px; flex:none; display:flex; flex-direction:column; border-right:1px solid var(--linha); min-height:0; overflow-y:auto; }
+  #acerto { flex:none; padding:0 16px 12px; border-bottom:2px solid var(--linha); }
+  #acerto .numero { font-size:28px; font-weight:600; line-height:1.1; }
+  #acerto div { margin-top:3px; }
+  header { flex:none; }
+  h2 { flex:none; }
+  header { padding:14px 16px; border-bottom:1px solid var(--linha); }
+  h1 { font-size:16px; margin:0 0 8px; }
+  #conexao::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; background:#d99a00; }
+  #conexao.conectado::before { background:#1f9d55; }
+  #conexao.erro::before, #conexao.offline::before { background:#d33; }
+  .suave { color:var(--suave); font-size:12px; }
+  [hidden] { display:none !important; }
+  #form-chave { margin-top:10px; }
+  #campo-chave { width:100%; padding:7px 8px; font:inherit; color:inherit; background:transparent; border:1px solid var(--linha); border-radius:6px; }
+  #form-chave label { margin:8px 0; }
+  .botao { font:inherit; padding:6px 12px; border:1px solid var(--linha); border-radius:6px; background:transparent; color:inherit; cursor:pointer; }
+  .botao.principal { background:var(--barca); border-color:var(--barca); color:#fff; }
+  .link { font:inherit; font-size:12px; background:none; border:0; padding:0; margin:8px 12px 0 0; color:var(--suave); text-decoration:underline; cursor:pointer; }
+  #erro-chave { color:#d33; font-size:12px; margin-top:6px; }
+  label { display:block; margin-top:10px; cursor:pointer; }
+  ul { list-style:none; margin:0; padding:0; overflow:auto; flex:none; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--suave); margin:0; padding:10px 16px 6px; }
+  #chegadas, #partidas { flex:none; max-height:26%; border-bottom:2px solid var(--linha); }
+  #chegadas li, #partidas li { padding:8px 16px; }
+  li.vazio { padding:8px 16px; color:var(--suave); font-size:12px; }
+  .fraca strong { font-weight:500; font-style:italic; }
+  li { border-bottom:1px solid var(--linha); }
+  li button { width:100%; text-align:left; background:none; border:0; color:inherit; font:inherit; padding:9px 16px; cursor:pointer; }
+  li button:hover:enabled { background:color-mix(in srgb, var(--barca) 10%, transparent); }
+  li button:disabled { cursor:default; opacity:.55; }
+  li strong { display:block; }
+  main { flex:1; min-width:0; }
+  #mapa { height:100%; }
+  .barco svg { display:block; overflow:visible; }
+  .velho { opacity:.55; filter:grayscale(.6); }
+  #aviso-antigas { margin-top:8px; padding:7px 9px; border:1px solid #d99a00; border-radius:6px; font-size:12px; }
+  #legenda-estimada, #aviso-publico { margin-top:8px; }
+  #legenda-estimada::before, .estimada::before { content:"◇ "; color:#e8590c; }
+  .estimada { display:block; font-size:12px; }
+  @media (max-width:640px) {
+    body { flex-direction:column-reverse; }
+    aside { width:100%; height:42%; border-right:0; border-top:1px solid var(--linha); }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>Barcas Rio — AIS ao vivo</h1>
+    <div id="conexao">carregando…</div>
+    <div id="detalhe" class="suave"></div>
+    <div id="contagem" class="suave"></div>
+    <div id="aviso-antigas" role="status" hidden></div>
+    <form id="form-chave" hidden>
+      <input type="password" id="campo-chave" placeholder="Chave do AISStream" aria-label="Chave do AISStream"
+             autocomplete="off" spellcheck="false">
+      <label><input type="checkbox" id="lembrar"> lembrar neste computador</label>
+      <button type="submit" class="botao principal">Conectar</button>
+      <button type="button" class="botao" id="cancelar-chave">Cancelar</button>
+      <div id="erro-chave" role="alert"></div>
+      <div class="suave">Fica no seu computador e é enviada só ao AISStream.</div>
+    </form>
+    <button type="button" class="link" id="trocar-chave" hidden>trocar chave</button>
+    <button type="button" class="link" id="esquecer-chave" hidden>esquecer chave salva</button>
+    <label id="rotulo-outras"><input type="checkbox" id="outras" checked> mostrar outras embarcações</label>
+    <div id="aviso-publico" class="suave" hidden>Projeto independente, sem vínculo com a operadora das barcas.
+      O sinal AIS pode falhar: confirme horários nos canais oficiais. Dados: AISStream.</div>
+    <div id="legenda-estimada" class="suave" hidden>Laranja tracejado: posição <b>estimada</b> de barca sem sinal, pela linha do OpenStreetMap. A faixa é o trecho provável.</div>
+  </header>
+  <h2>Nível de acerto</h2>
+  <div id="acerto"></div>
+  <h2>Próximas chegadas</h2>
+  <ul id="chegadas"></ul>
+  <h2>Próximas partidas</h2>
+  <ul id="partidas"></ul>
+  <h2>Embarcações</h2>
+  <ul id="lista"></ul>
+</aside>
+<main><div id="mapa"></div></main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+if (!window.L) {
+  $("conexao").textContent = "Não carregou a biblioteca do mapa (sem internet?)";
+  $("conexao").className = "erro";
+  throw new Error("Leaflet indisponível");
+}
+const mapa = L.map("mapa").setView([-22.865, -43.14], 12);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "© OpenStreetMap"
+}).addTo(mapa);
+
+const camadaRotas = L.layerGroup().addTo(mapa);
+let rotasDesenhadas = "";
+const camadaEstacoes = L.layerGroup().addTo(mapa);
+const marcas = new Map();
+let enquadrado = false, ultimo = null;
+
+// Nomes vêm do rádio AIS: sempre inseridos como texto, nunca como HTML.
+function elemento(tag, texto, classe) {
+  const el = document.createElement(tag);
+  el.textContent = texto;
+  if (classe) el.className = classe;
+  return el;
+}
+const rotulo = e => e.nome || "MMSI " + e.mmsi;
+const ha = s => s < 60 ? `há ${s} s` : s < 3600 ? `há ${Math.floor(s / 60)} min`
+  : s < 86400 ? `há ${Math.floor(s / 3600)} h` : `há ${Math.floor(s / 86400)} d`;
+const SEM_SINAL_S = 600;  // depois disto a posição é tratada como antiga
+const ordemDeSinal = e => !e.posicao ? 2 : e.posicao.idade_s > SEM_SINAL_S ? 1 : 0;
+const dataHora = ts => new Date(ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+function situacao(p) {
+  if (!p) return "nenhuma posição registrada";
+  const v = p.vel == null ? "velocidade desconhecida" : `${p.vel.toFixed(1)} nós`;
+  const atracada = p.estacao && (p.vel || 0) < 1 ? `atracada em ${p.estacao}` : null;
+  if (p.idade_s <= SEM_SINAL_S) return `${atracada || v} · ${ha(p.idade_s)}`;
+  // Posição antiga: a velocidade daquele momento já não diz nada.
+  return `última posição ${dataHora(p.visto)} (${ha(p.idade_s)})` + (atracada ? ` · ${atracada}` : "");
+}
+
+const hora = ts => new Date(ts * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const emCurso = e => e.previsao?.situacao === "navegando";
+
+function falta(chegada, agora) {
+  const min = Math.round((chegada - agora) / 60);
+  return min >= 1 ? `em ${min} min` : min >= -2 ? "chegando" : "atrasada em relação à previsão";
+}
+
+function base_da_previsao(r) {
+  const fonte = r.metodo === "histórico"
+    ? `${r.viagens} viagens parecidas` + (hora(r.chegada_min) === hora(r.chegada_max) ? "" : `, entre ${hora(r.chegada_min)} e ${hora(r.chegada_max)}`)
+    : "só pela distância";
+  return `${fonte} · confiança ${r.confianca}`;
+}
+
+const num = (v, casas = 0) => v.toLocaleString("pt-BR", { maximumFractionDigits: casas, minimumFractionDigits: casas });
+const quantas = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+
+function desenharAcerto(d) {
+  const a = d.acerto, linhas = [];
+  if (!a) return;  // painel de versão anterior
+  const g = a.geral;
+  if (!g) {
+    linhas.push(elemento("div", a.pendentes ? "Calculando…"
+      : "Ainda sem medida: aparece depois da primeira travessia completa registrada.", "suave"));
+  } else {
+    linhas.push(elemento("div", `${num(g.acerto_pct)}%`, "numero"),
+      elemento("div", `das previsões de chegada acertaram o destino e erraram até ${a.tolerancia_min} min`, "suave"),
+      elemento("div", (g.erro_min == null ? "" : `erro médio ${num(g.erro_min, 1)} min · `) +
+        `destino certo ${num(g.destino_pct)}%`, "suave"));
+    for (const [nome, r] of [["com histórico", a.historico], ["só pela distância", a.distancia]]) {
+      if (r) linhas.push(elemento("div", `${nome}: ${num(r.acerto_pct)}% de ${quantas(r.previsoes, "previsão", "previsões")}`, "suave"));
+    }
+    linhas.push(elemento("div", `medido em ${quantas(a.viagens, "viagem", "viagens")}` +
+      (a.viagens < 20 ? ": poucas, o número ainda oscila muito" : "") +
+      (a.pendentes ? ` · calculando mais ${a.pendentes}` : ""), "suave"));
+  }
+  const p = a.partidas;
+  linhas.push(elemento("div", p
+    ? `Partidas: barca certa ${num(p.barca_pct)}% · saída ±${num(p.erro_min, 1)} min · ${num(p.cobertas_pct)}% tinham horário aprendido`
+    : "Partidas: sem medida até haver horários aprendidos.", "suave"));
+  if (d.gravado?.posicoes) {
+    const desde = new Date(d.gravado.desde * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    linhas.push(elemento("div", `Gravando: ${quantas(d.gravado.posicoes, "posição", "posições")} e ${quantas(d.viagens_registradas, "viagem", "viagens")} desde ${desde}`, "suave"));
+  }
+  $("acerto").replaceChildren(...linhas);
+}
+
+function acertoDaRota(d, r) {
+  const x = r.origem && d.acerto?.rotas[`${r.origem}>${r.destino}`];
+  return x ? `nesta rota: ${num(x.acerto_pct)}% de acerto em ${quantas(x.viagens, "viagem", "viagens")}` : "";
+}
+
+function desenharChegadas(d) {
+  const itens = d.embarcacoes.filter(emCurso)
+    .sort((a, b) => a.previsao.chegada - b.previsao.chegada)
+    .map(e => {
+      const r = e.previsao;
+      const li = elemento("li", "", r.confianca === "baixa" || r.metodo !== "histórico" ? "fraca" : "");
+      li.append(elemento("strong", `${r.destino} · ${hora(r.chegada)} (${falta(r.chegada, d.agora)})`),
+                elemento("div", rotulo(e) + (r.origem ? `, saiu de ${r.origem}` : ""), "suave"),
+                elemento("div", base_da_previsao(r), "suave"),
+                elemento("div", acertoDaRota(d, r), "suave"));
+      return li;
+    });
+  if (!itens.length) itens.push(elemento("li", "Nenhuma barca em movimento com previsão.", "vazio"));
+  $("chegadas").replaceChildren(...itens);
+}
+
+function desenharPartidas(d) {
+  const itens = d.partidas.map(p => {
+    const li = document.createElement("li");
+    const atrasada = p.atraso_s >= 180;
+    li.append(elemento("strong", `${hora(p.horario)} · ${p.origem} → ${p.destino}`),
+              elemento("div", `provável ${p.barca} (${p.barca_dias} de ${p.dias} dias) · chegada ${hora(p.chegada)}`, "suave"),
+              elemento("div", atrasada ? `${Math.round(p.atraso_s / 60)} min sem partida registrada`
+                                       : `partida vista em ${p.dias} de ${p.dias_observados} dias`, "suave"));
+    return li;
+  });
+  if (!itens.length) {
+    itens.push(elemento("li", d.horarios_aprendidos
+      ? "Nenhuma partida prevista nas próximas 2 horas."
+      : "Ainda aprendendo: cada horário precisa ser visto em 3 dias.", "vazio"));
+  }
+  $("partidas").replaceChildren(...itens);
+}
+
+function desenharRotas(rotas) {
+  const assinatura = rotas.map(r => `${r.origem}>${r.destino}:${r.viagens}`).join();
+  if (assinatura === rotasDesenhadas) return;
+  rotasDesenhadas = assinatura;
+  camadaRotas.clearLayers();
+  for (const r of rotas) {
+    L.polyline(r.tracado, { color: "#d9730d", weight: 2, opacity: .7, dashArray: "5 6" })
+      .bindTooltip(elemento("span", `${r.origem} → ${r.destino}: ${Math.round(r.duracao_s / 60)} min (${r.viagens} viagens)`), { sticky: true })
+      .addTo(camadaRotas);
+  }
+}
+
+function icone(e) {
+  const p = e.posicao, cor = e.barca ? "var(--barca)" : "var(--outra)", t = e.barca ? 26 : 16;
+  const forma = p.rumo == null
+    ? `<circle cx="12" cy="12" r="7" fill="${cor}" stroke="#fff" stroke-width="2"/>`
+    : `<path d="M12 1 L20 22 L12 17 L4 22 Z" fill="${cor}" stroke="#fff" stroke-width="1.5" transform="rotate(${Number(p.rumo)} 12 12)"/>`;
+  return L.divIcon({
+    // Com estimativa, a posição real passa a ser só a lembrança do último sinal.
+    className: "barco" + (p.idade_s > 300 || e.estimativa ? " velho" : ""),
+    html: `<svg width="${t}" height="${t}" viewBox="0 0 24 24">${forma}</svg>`,
+    iconSize: [t, t]
+  });
+}
+
+function iconeEstimado(r) {
+  return L.divIcon({
+    className: "barco",
+    html: `<svg width="28" height="28" viewBox="0 0 24 24"><path d="M12 1 L20 22 L12 17 L4 22 Z" fill="#fff" fill-opacity=".75"
+      stroke="#e8590c" stroke-width="2" stroke-dasharray="4 2" transform="rotate(${Number(r.rumo)} 12 12)"/></svg>`,
+    iconSize: [28, 28]
+  });
+}
+
+const destinoEstimado = r => [r.destino, ...r.outros_destinos].join(" ou ");
+const resumoEstimativa = r => r.situacao === "chegada provável"
+  ? `estimativa: já deve ter chegado a ${destinoEstimado(r)} (~${hora(r.chegada)})`
+  : `estimativa: a caminho de ${destinoEstimado(r)}, chegada ~${hora(r.chegada)}`;
+
+const estimadas = new Map();
+
+function desenharEstimativas(lista) {
+  const ativas = new Set();
+  for (const e of lista) {
+    const r = e.estimativa;
+    if (!r) continue;
+    ativas.add(e.mmsi);
+    let m = estimadas.get(e.mmsi);
+    if (!m) {
+      m = {
+        faixa: L.polyline([], { color: "#e8590c", weight: 10, opacity: .25 }).addTo(mapa),
+        caminho: L.polyline([], { color: "#e8590c", weight: 2, dashArray: "3 6" }).addTo(mapa),
+        ponto: L.marker([r.lat, r.lon], { zIndexOffset: 2000 }).addTo(mapa)
+      };
+      m.ponto.bindTooltip("");
+      estimadas.set(e.mmsi, m);
+    }
+    m.faixa.setLatLngs(r.faixa);
+    m.caminho.setLatLngs(r.caminho);
+    m.ponto.setLatLng([r.lat, r.lon]).setIcon(iconeEstimado(r));
+    const dica = elemento("div", "");
+    dica.append(elemento("strong", `${rotulo(e)} — posição estimada`),
+                elemento("div", `sem sinal ${ha(r.sem_sinal_s)}`),
+                elemento("div", resumoEstimativa(r)),
+                elemento("div", r.metodo === "histórico" ? "pelo tempo de viagens parecidas" : "pela última velocidade"));
+    m.ponto.setTooltipContent(dica);
+  }
+  for (const [mmsi, m] of estimadas) {
+    if (!ativas.has(mmsi)) { m.faixa.remove(); m.caminho.remove(); m.ponto.remove(); estimadas.delete(mmsi); }
+  }
+  $("legenda-estimada").hidden = !ativas.size;
+}
+
+let trocandoChave = false;
+
+function desenharChave(d) {
+  // d.chave não existe se o painel em execução for de uma versão anterior.
+  const definida = d.chave?.definida;
+  const aberto = !!d.chave && (!definida || trocandoChave || d.conexao.estado === "erro");
+  $("form-chave").hidden = !aberto;
+  $("cancelar-chave").hidden = !definida || d.conexao.estado === "erro";
+  $("trocar-chave").hidden = !definida || aberto;
+  $("esquecer-chave").hidden = !d.chave?.salva;
+}
+
+async function enviarChave(pedido) {
+  const r = await fetch("/chave", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(pedido), signal: AbortSignal.timeout(5000)
+  });
+  if (!r.ok) {
+    const corpo = await r.json().catch(() => ({}));
+    throw new Error(corpo.erro || "O painel recusou o pedido.");
+  }
+}
+
+$("form-chave").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  $("erro-chave").textContent = "";
+  try {
+    await enviarChave({ chave: $("campo-chave").value, lembrar: $("lembrar").checked });
+    $("campo-chave").value = "";
+    trocandoChave = false;
+    $("form-chave").hidden = true;
+  } catch (err) {
+    $("erro-chave").textContent = err.message;
+  }
+});
+$("trocar-chave").addEventListener("click", () => {
+  trocandoChave = true;
+  if (ultimo) desenharChave(ultimo);
+  $("campo-chave").focus();
+});
+$("cancelar-chave").addEventListener("click", () => {
+  trocandoChave = false;
+  $("campo-chave").value = "";
+  $("erro-chave").textContent = "";
+  if (ultimo) desenharChave(ultimo);
+});
+$("esquecer-chave").addEventListener("click", async () => {
+  if (!confirm("Apagar a chave salva e desconectar?")) return;
+  try { await enviarChave({ esquecer: true }); }
+  catch (err) { $("erro-chave").textContent = err.message; }
+});
+
+const COLETOR_PARADO_S = 120;
+
+// No site em nuvem o resumo chega pronto; "atraso_s" diz há quanto tempo foi feito.
+function ajustarAtraso(d) {
+  const atraso = d.atraso_s || 0;
+  if (!atraso) return d;
+  d.agora += atraso;
+  if (d.ultima_mensagem_s != null) d.ultima_mensagem_s += atraso;
+  for (const e of d.embarcacoes) if (e.posicao) e.posicao.idade_s += atraso;
+  if (atraso > COLETOR_PARADO_S) {
+    d.conexao = { estado: "sem atualização", detalhe: "" };
+    for (const e of d.embarcacoes) e.previsao = e.estimativa = null;  // venceram
+    d.partidas = [];
+  }
+  return d;
+}
+
+function desenhar(d) {
+  ultimo = d;
+  desenharChave(d);
+  $("aviso-publico").hidden = !d.publico;
+  $("rotulo-outras").hidden = !!d.publico && !d.publico.outras;
+  $("conexao").textContent = d.conexao.estado;
+  $("conexao").className = d.conexao.estado.replace(" ", "-");
+  $("detalhe").textContent = d.conexao.detalhe;
+  const visiveis = d.embarcacoes.filter(e => e.posicao);
+  const recentes = visiveis.filter(e => e.posicao.idade_s <= SEM_SINAL_S).length;
+  const desconectado = d.conexao.estado !== "conectado";
+  $("aviso-antigas").hidden = !(desconectado && visiveis.length);
+  $("aviso-antigas").textContent = d.atraso_s > COLETOR_PARADO_S
+    ? `Dados sem atualização ${ha(d.atraso_s)}: o mapa mostra as últimas posições recebidas.`
+    : "Sem conexão com o AISStream: o mapa mostra as últimas posições salvas.";
+  $("contagem").textContent = `${d.mensagens} mensagens · ${visiveis.length} embarcações no mapa (${recentes} com sinal recente)` +
+    (d.ultima_mensagem_s == null ? "" : ` · última ${ha(d.ultima_mensagem_s)}`) +
+    ` · ${d.viagens_registradas} viagens no histórico`;
+  desenharAcerto(d);
+  desenharChegadas(d);
+  desenharPartidas(d);
+  desenharRotas(d.rotas);
+
+  mapa.invalidateSize();
+  // Só enquadra quando a janela já tem tamanho (aba aberta em segundo plano não tem).
+  if (!enquadrado && mapa.getSize().x > 0 && mapa.getSize().y > 0) {
+    mapa.fitBounds(L.latLngBounds(d.caixas.flat()), { animate: false });
+    enquadrado = true;
+  }
+  if (!camadaEstacoes.getLayers().length) {
+    for (const s of d.estacoes) {
+      L.circle([s.lat, s.lon], { radius: d.raio_estacao_m, color: "#d9730d", weight: 1, fillOpacity: .12 })
+        .bindTooltip(elemento("span", s.nome)).addTo(camadaEstacoes);
+    }
+  }
+
+  const outras = $("outras").checked;
+  const ativos = new Set();
+  for (const e of visiveis) {
+    if (!e.barca && !outras) continue;
+    ativos.add(e.mmsi);
+    const p = e.posicao;
+    let m = marcas.get(e.mmsi);
+    if (!m) {
+      m = {
+        ponto: L.marker([p.lat, p.lon]).addTo(mapa),
+        trilha: L.polyline([], { weight: 2, opacity: .6 }).addTo(mapa)
+      };
+      m.ponto.bindTooltip("");
+      marcas.set(e.mmsi, m);
+    }
+    m.ponto.setLatLng([p.lat, p.lon]).setIcon(icone(e)).setZIndexOffset(e.barca ? 1000 : 0);
+    const dica = elemento("div", "");
+    dica.append(elemento("strong", rotulo(e)), elemento("div", situacao(p)),
+                elemento("div", `MMSI ${e.mmsi}` + (e.tipo ? ` · tipo ${e.tipo}` : "")));
+    if (emCurso(e)) dica.append(elemento("div", `→ ${e.previsao.destino} às ${hora(e.previsao.chegada)}`));
+    m.ponto.setTooltipContent(dica);
+    m.trilha.setLatLngs(p.trilha).setStyle({ color: e.barca ? "#0a63c9" : "#7b8794" });
+  }
+  for (const [mmsi, m] of marcas) {
+    if (!ativos.has(mmsi)) { m.ponto.remove(); m.trilha.remove(); marcas.delete(mmsi); }
+  }
+  desenharEstimativas(visiveis);
+
+  const rolagem = $("lista").scrollTop;
+  const itens = d.embarcacoes.filter(e => e.barca || (outras && e.posicao))
+    .sort((a, b) => ordemDeSinal(a) - ordemDeSinal(b))  // sinal recente primeiro
+    .map(e => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.append(elemento("strong", (e.barca ? "⛴ " : "") + rotulo(e)), elemento("span", situacao(e.posicao), "suave"));
+    if (e.estimativa) b.append(elemento("span", resumoEstimativa(e.estimativa), "estimada"));
+    b.disabled = !e.posicao;
+    b.dataset.mmsi = e.mmsi;
+    li.append(b);
+    return li;
+  });
+  const focado = document.activeElement?.dataset?.mmsi;
+  $("lista").replaceChildren(...itens);
+  $("lista").scrollTop = rolagem;
+  if (focado) $("lista").querySelector(`[data-mmsi="${CSS.escape(focado)}"]`)?.focus({ preventScroll: true });
+}
+
+$("lista").addEventListener("click", ev => {
+  const mmsi = ev.target.closest("button")?.dataset.mmsi;
+  const m = estimadas.get(mmsi) || marcas.get(mmsi);  // vai à estimativa, se houver
+  if (m) { mapa.setView(m.ponto.getLatLng(), 15); m.ponto.openTooltip(); }
+});
+$("outras").addEventListener("change", () => ultimo && desenhar(ultimo));
+
+const emCasa = ["127.0.0.1", "localhost"].includes(location.hostname);
+
+async function atualizar() {
+  // No site, aba escondida não gasta a internet de ninguém.
+  if (!(ultimo?.publico && document.hidden)) {
+    try {
+      const r = await fetch("/estado", { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error(r.status);
+      desenhar(ajustarAtraso(await r.json()));
+    } catch (err) {
+      $("conexao").textContent = emCasa ? "painel desligado" : "sem resposta do site";
+      $("conexao").className = "offline";
+      $("detalhe").textContent = emCasa ? "rode python painel.py novamente" : "tentando de novo…";
+      console.error(err);
+    }
+  }
+  setTimeout(atualizar, (ultimo?.publico?.intervalo_s || 2) * 1000);
+}
+atualizar();
+</script>
+</body>
+</html>

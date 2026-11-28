@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""
+Previsão de chegada das barcas.
+
+Como funciona:
+  1. Separa o histórico em viagens (parou numa estação -> parou em outra).
+  2. Para uma barca em movimento, procura viagens passadas que passaram perto
+     da posição atual, no mesmo rumo. O destino é o mais frequente entre elas e
+     o tempo restante é a mediana do que faltava para cada uma chegar.
+  3. Com menos de 3 viagens parecidas, usa distância / velocidade, que é bem
+     menos confiável e aparece marcada assim.
+
+Aqui se prevê a chegada de barca em movimento. As próximas partidas, com base
+nos horários aprendidos, ficam em horarios.py.
+
+Uso:
+  python previsao.py            # viagens já registradas por rota
+  python previsao.py --avaliar  # erro da previsão, testado contra o histórico
+"""
+
+import argparse
+import math
+import os
+import statistics
+import sys
+import time
+from collections import Counter, namedtuple
+from datetime import datetime
+from pathlib import Path
+
+import barcas_rio_ais as base
+import historico
+
+Viagem = namedtuple("Viagem", "mmsi origem destino pontos")  # chegada = pontos[-1].ts
+
+ROTAS = [
+    ("Praça XV", "Arariboia"), ("Praça XV", "Charitas"),
+    ("Praça XV", "Cocotá"), ("Praça XV", "Paquetá"),
+    ("Mangaratiba", "Abraão"), ("Angra dos Reis", "Abraão"),
+]
+
+# Estações ligadas a uma só outra: de lá a barca só vai para aquele lugar, e só
+# de lá chega.
+LIGACAO_UNICA = {"Cocotá": "Praça XV"}
+
+
+def ligacao_possivel(origem, destino):
+    return all((origem != e or destino == unica) and (destino != e or origem == unica)
+               for e, unica in LIGACAO_UNICA.items())
+
+
+# Divisão do histórico em viagens
+INTERVALO_MAX_S = 900           # buraco maior que isso invalida a viagem
+INTERVALO_MAX_CHEGADA_S = 240   # idem, logo antes da chegada (hora imprecisa)
+DURACAO_MAX_S = 3 * 3600
+VELOCIDADE_MAX_MS = 30          # salto mais rápido que isso é erro de posição
+
+# Comparação com viagens passadas
+DISTANCIA_MAX_M = 300
+DIFERENCA_RUMO_MAX = 60
+MINIMO_VIAGENS = 3
+VIAGENS_POR_ROTA = 60           # só as mais recentes
+VIAGENS_AVALIADAS = 200         # --avaliar testa as mais recentes
+DIAS_DE_HISTORICO = 90
+
+# Estimativa por distância (sem histórico). São suposições, não medições.
+FATOR_DESVIO = 1.15
+VELOCIDADE_PADRAO_NOS = 10
+MANOBRA_S = 120
+
+POSICAO_VELHA_S = 600
+
+
+def parado_em(p):
+    """Estação onde a embarcação está parada, ou None."""
+    if p.sog is None or p.sog >= base.STOPPED_MAX_KN:
+        return None
+    return base.station_at(p.lat, p.lon)
+
+
+def distancia(a, b):
+    return base.haversine_m(a[0], a[1], b[0], b[1])
+
+
+def rumo_entre(a, b):
+    dx = (b[1] - a[1]) * math.cos(math.radians(a[0]))
+    return math.degrees(math.atan2(dx, b[0] - a[0])) % 360
+
+
+def diferenca_rumo(a, b):
+    return abs((a - b + 180) % 360 - 180)
+
+
+def passagem_proxima(p, pontos):
+    """Quando a viagem `pontos` passou mais perto de p, no mesmo rumo.
+
+    Devolve (distância_m, instante) ou None.
+    """
+    mx = 111320 * math.cos(math.radians(p.lat))
+    my = 110540
+    comparar_rumo = p.cog is not None and p.sog is not None and p.sog >= 3
+    melhor = None
+    for a, b in zip(pontos, pontos[1:]):
+        ax, ay = (a.lon - p.lon) * mx, (a.lat - p.lat) * my
+        dx, dy = (b.lon - a.lon) * mx, (b.lat - a.lat) * my
+        comp2 = dx * dx + dy * dy
+        f = 0 if comp2 == 0 else max(0, min(1, -(ax * dx + ay * dy) / comp2))
+        d = math.hypot(ax + f * dx, ay + f * dy)
+        if d > DISTANCIA_MAX_M or (melhor and d >= melhor[0]):
+            continue
+        if comparar_rumo and comp2 >= 400:  # trechos < 20 m não definem rumo
+            if diferenca_rumo(math.degrees(math.atan2(dx, dy)) % 360, p.cog) > DIFERENCA_RUMO_MAX:
+                continue
+        melhor = (d, a.ts + f * (b.ts - a.ts))
+    return melhor
+
+
+class Segmentador:
+    """Acompanha uma embarcação e entrega cada viagem quando ela termina."""
+
+    def __init__(self, mmsi):
+        self.mmsi = mmsi
+        self.origem = None   # última estação onde parou
+        self.trecho = []     # pontos desde a última parada
+
+    def alimentar(self, p):
+        if self.trecho:
+            ant = self.trecho[-1]
+            salto = distancia((ant.lat, ant.lon), (p.lat, p.lon))
+            if (p.ts - ant.ts > INTERVALO_MAX_S
+                    or salto > 500 + VELOCIDADE_MAX_MS * (p.ts - ant.ts)):
+                self.origem, self.trecho = None, []
+        estacao = parado_em(p)
+        if not estacao:
+            self.trecho.append(p)
+            # Sem origem (começou no meio do caminho) só os últimos pontos interessam.
+            if self.origem is None or p.ts - self.trecho[0].ts > DURACAO_MAX_S:
+                self.origem, self.trecho = None, self.trecho[-30:]
+            return None
+        viagem = None
+        # Ligação impossível indica uma parada que ficou sem sinal: não é viagem.
+        if (self.origem and estacao != self.origem
+                and ligacao_possivel(self.origem, estacao)
+                and p.ts - self.trecho[-1].ts <= INTERVALO_MAX_CHEGADA_S):
+            viagem = Viagem(self.mmsi, self.origem, estacao, self.trecho + [p])
+        self.origem, self.trecho = estacao, [p]
+        return viagem
+
+
+class Previsor:
+    def __init__(self):
+        self.barcos = {}   # mmsi -> Segmentador
+        self.viagens = []
+        self.cobertura = set()   # faixas de 15 min em que houve coleta
+        self._cache = {}
+
+    @classmethod
+    def do_historico(cls, hist):
+        previsor = cls()
+        for mmsi, p in hist.ler(desde=time.time() - DIAS_DE_HISTORICO * 86400):
+            previsor.alimentar(mmsi, p)
+        previsor.viagens.sort(key=lambda v: v.pontos[-1].ts)
+        return previsor
+
+    def alimentar(self, mmsi, p):
+        self.cobertura.add(int(p.ts // 900))
+        seg = self.barcos.get(mmsi)
+        if seg is None:
+            seg = self.barcos[mmsi] = Segmentador(mmsi)
+        viagem = seg.alimentar(p)
+        if viagem:
+            self.viagens.append(viagem)
+        return viagem
+
+    def prever(self, mmsi, barcas, agora=None, idade_max=POSICAO_VELHA_S):
+        """Previsão para uma embarcação, treinada só com viagens de `barcas`."""
+        seg = self.barcos.get(mmsi)
+        if not seg or not seg.trecho:
+            return None
+        p = seg.trecho[-1]
+        if (agora or time.time()) - p.ts > idade_max:
+            return None
+        chave = (p, len(self.viagens), len(barcas))
+        if self._cache.get(mmsi, (None,))[0] != chave:
+            viagens = [v for v in self.viagens if v.mmsi in barcas]
+            self._cache[mmsi] = (chave, estimar(mmsi, seg.origem, seg.trecho, viagens))
+        return self._cache[mmsi][1]
+
+
+def destinos_possiveis(origem, p, viagens):
+    if origem:
+        pares = ROTAS + [(v.origem, v.destino) for v in viagens]
+        destinos = ({b for a, b in pares if a == origem}
+                    | {a for a, b in ROTAS if b == origem})
+        return {d for d in destinos if ligacao_possivel(origem, d)}
+    # Origem desconhecida: qualquer estação da mesma baía.
+    return {n for n, pos in base.STATIONS.items() if distancia((p.lat, p.lon), pos) < 40000}
+
+
+def estimar(mmsi, origem, trecho, viagens):
+    p = trecho[-1]
+    estacao = parado_em(p)
+    if estacao:
+        return {"situacao": "atracada", "estacao": estacao}
+    destinos = destinos_possiveis(origem, p, viagens)
+
+    por_rota = Counter()
+    parecidas = []  # (destino, segundos restantes, mmsi, peso)
+    for v in reversed(viagens):  # mais recentes primeiro
+        if v.destino not in destinos or (origem and v.origem != origem):
+            continue
+        rota = (v.origem, v.destino)
+        if por_rota[rota] >= VIAGENS_POR_ROTA:
+            continue
+        por_rota[rota] += 1
+        perto = passagem_proxima(p, v.pontos)
+        if perto:
+            # Rotas dividem o começo do caminho: quem passou mais perto pesa mais.
+            peso = 1 / (1 + (perto[0] / 50) ** 2)
+            parecidas.append((v.destino, v.pontos[-1].ts - perto[1], v.mmsi, peso))
+
+    if parecidas:
+        pesos = Counter()
+        for d, _, _, peso in parecidas:
+            pesos[d] += peso
+        destino = pesos.most_common(1)[0][0]
+        parte = pesos[destino] / sum(pesos.values())
+        votos = sum(d == destino for d, *_ in parecidas)
+        confianca = "alta" if parte >= 0.8 and votos >= MINIMO_VIAGENS else \
+                    "média" if parte >= 0.5 else "baixa"
+        # Se há destino possível sem nenhuma viagem gravada, não dá para descartá-lo.
+        sem_dados = destinos - {rota[1] for rota in por_rota}
+        if confianca == "alta" and sem_dados:
+            confianca = "média"
+        restantes = [(s, m) for d, s, m, _ in parecidas if d == destino]
+        if len(restantes) >= MINIMO_VIAGENS:
+            # Barcas diferentes têm velocidades diferentes: prefere a própria.
+            proprias = [s for s, m in restantes if m == mmsi]
+            usar = sorted(proprias if len(proprias) >= MINIMO_VIAGENS
+                          else [s for s, _ in restantes])
+            return resultado(origem, destino, confianca, "histórico", p.ts,
+                             statistics.median(usar), quantil(usar, 0.2), quantil(usar, 0.8),
+                             len(usar))
+
+    return estimar_por_distancia(origem, trecho, destinos)
+
+
+def estimar_por_distancia(origem, trecho, destinos):
+    p = trecho[-1]
+    if p.cog is None or p.sog is None or p.sog < 3 or not destinos:
+        return None
+    aqui = (p.lat, p.lon)
+    desvio, destino = min(
+        (diferenca_rumo(rumo_entre(aqui, base.STATIONS[d]), p.cog), d) for d in destinos)
+    if desvio > 75:
+        return None
+    recentes = [q.sog for q in trecho
+                if p.ts - q.ts <= 180 and q.sog is not None and q.sog >= 5]
+    nos = statistics.median(recentes) if recentes else VELOCIDADE_PADRAO_NOS
+    segundos = distancia(aqui, base.STATIONS[destino]) * FATOR_DESVIO / (nos * 0.514444) + MANOBRA_S
+    confianca = "média" if len(destinos) == 1 else "baixa"
+    return resultado(origem, destino, confianca, "distância", p.ts, segundos)
+
+
+def quantil(ordenados, q):
+    i = (len(ordenados) - 1) * q
+    a, b = ordenados[math.floor(i)], ordenados[math.ceil(i)]
+    return a + (b - a) * (i - math.floor(i))
+
+
+def resultado(origem, destino, confianca, metodo, ts, segundos, minimo=None, maximo=None, n=0):
+    return {
+        "situacao": "navegando", "origem": origem, "destino": destino,
+        "confianca": confianca, "metodo": metodo, "viagens": n,
+        "chegada": ts + segundos,
+        "chegada_min": None if minimo is None else ts + minimo,
+        "chegada_max": None if maximo is None else ts + maximo,
+    }
+
+
+def amostras(v, passo_s=60):
+    """Os momentos da viagem v em que se confere a previsão (um por minuto)."""
+    proximo = v.pontos[0].ts + passo_s
+    for j, p in enumerate(v.pontos[:-1]):
+        if p.ts < proximo or parado_em(p):
+            continue
+        proximo = p.ts + passo_s
+        yield v.pontos[:j + 1]
+
+
+def avaliar(viagens, passo_s=60):
+    """Refaz cada viagem usando só as anteriores e mede o erro da previsão.
+
+    Devolve {(origem, destino): {metodo: [(erro_s, destino_certo)]}}.
+    """
+    viagens = sorted(viagens, key=lambda v: v.pontos[-1].ts)
+    erros = {}
+    for i in range(max(0, len(viagens) - VIAGENS_AVALIADAS), len(viagens)):
+        v, anteriores = viagens[i], viagens[:i]
+        if sum((a.origem, a.destino) == (v.origem, v.destino) for a in anteriores) < MINIMO_VIAGENS:
+            continue
+        for trecho in amostras(v, passo_s):
+            previsoes = (
+                ("ferramenta", estimar(v.mmsi, v.origem, trecho, anteriores)),
+                ("só distância", estimar_por_distancia(
+                    v.origem, trecho, destinos_possiveis(v.origem, trecho[-1], anteriores))),
+            )
+            for metodo, r in previsoes:
+                if r and r["situacao"] == "navegando":
+                    erros.setdefault((v.origem, v.destino), {}).setdefault(metodo, []).append(
+                        (r["chegada"] - v.pontos[-1].ts, r["destino"] == v.destino))
+    return erros
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Previsão de chegada das barcas")
+    ap.add_argument("--avaliar", action="store_true", help="mede o erro contra o histórico")
+    args = ap.parse_args()
+
+    pasta = Path(__file__).resolve().parent
+    arquivo = pasta / historico.ARQUIVO
+    if not arquivo.exists():
+        sys.exit("Ainda não há histórico. Deixe python painel.py rodando para gravar viagens.")
+
+    os.chdir(pasta)  # para ler o barcas_mmsi.json ao lado dos scripts
+    barcas = base.Tracker().barcas
+    previsor = Previsor.do_historico(historico.Historico(arquivo))
+    viagens = [v for v in previsor.viagens if v.mmsi in barcas]
+    if not viagens:
+        sys.exit("Nenhuma viagem completa registrada ainda.")
+
+    if not args.avaliar:
+        rotas = {}
+        for v in viagens:
+            rotas.setdefault((v.origem, v.destino), []).append(v)
+        print(f"{len(viagens)} viagens registradas\n")
+        for (a, b), lista in sorted(rotas.items()):
+            duracao = statistics.median(v.pontos[-1].ts - v.pontos[0].ts for v in lista) / 60
+            ultima = datetime.fromtimestamp(lista[-1].pontos[-1].ts)
+            print(f"{a:>15} -> {b:<15} {len(lista):4} viagens  mediana {duracao:5.1f} min  "
+                  f"última {ultima:%d/%m %H:%M}")
+        return
+
+    erros = avaliar(viagens)
+    if not erros:
+        sys.exit(f"Preciso de mais de {MINIMO_VIAGENS} viagens numa mesma rota para avaliar.")
+    for (a, b), metodos in sorted(erros.items()):
+        print(f"\n{a} -> {b}")
+        for metodo, lista in metodos.items():
+            certos = [abs(e) / 60 for e, ok in lista if ok]
+            erro = f"{statistics.mean(certos):.1f} min" if certos else "-"
+            print(f"  {metodo:<13} erro médio {erro:>9} (com destino certo)  "
+                  f"destino certo em {100 * len(certos) / len(lista):.0f}%  "
+                  f"({len(lista)} previsões)")
+
+
+if __name__ == "__main__":
+    main()

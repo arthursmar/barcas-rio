@@ -1,0 +1,25 @@
+services:
+  - type: web
+    runtime: docker
+    name: barcas-coletor
+    plan: free
+    region: virginia
+    dockerfilePath: ./coletor/Dockerfile
+    dockerContext: ./coletor
+    healthCheckPath: /saude
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - coletor/**
+    envVars:
+      - key: AISSTREAM_API_KEY
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      # De quantos em quantos segundos o site recebe dados. Menor gasta mais tráfego.
+      - key: BARCAS_INTERVALO_S
+        value: "30"
