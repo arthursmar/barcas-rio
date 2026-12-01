@@ -44,6 +44,8 @@ AUTO_BARCA = "GAVEA"
 AUTO_TRAJETO = "Cocotá>Praça XV"
 AUTO_HORARIOS = ((7, 3), (8, 3), (9, 23))  # segunda a sexta; feriados não são reconhecidos
 AUTO_NOS = (9.0, 9.7)      # velocidade da Gávea; também sugerida no formulário
+# velocidade diferente em uma viagem só: "data hora da saída" -> nós
+AUTO_AJUSTES = {"2026-12-01 08:03": (9.5, 9.9)}
 AUTO_ANTES_S = 600       # barca vista em Cocotá desde 10 min antes da hora...
 AUTO_DEPOIS_S = 1200     # ...até 20 min depois conta como barca presente
 AUTO_DIFERENCA_S = 900   # barca no caminho que saiu até 15 min antes ou depois
@@ -191,8 +193,9 @@ class Saidas:
         for h, m in reversed(AUTO_HORARIOS):
             saida = dia.replace(hour=h, minute=m, second=0, microsecond=0).timestamp()
             if saida <= agora:
+                nos = AUTO_AJUSTES.get(f"{dia:%Y-%m-%d} {h:02d}:{m:02d}", AUTO_NOS)
                 s = {"barca": AUTO_BARCA, "trajeto": AUTO_TRAJETO, "saida": saida,
-                     "nos": list(AUTO_NOS), "automatica": True}
+                     "nos": list(nos), "automatica": True}
                 return s if agora <= self.horarios(s)[2] + APOS_CHEGADA_S else None
         return None
 
