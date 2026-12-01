@@ -91,6 +91,10 @@ PESO_VELOCIDADE = 0.8
 
 POSICAO_VELHA_S = 600
 
+# Trecho final em que as barcas reduzem muito antes de atracar:
+# destino -> (metros de caminho, nós). Medido nas posições gravadas até 01/12/2026.
+APROXIMACAO_LENTA = {"Charitas": (2000, 7.0)}
+
 
 def parado_em(p):
     """Estação onde a embarcação está parada, ou None."""
@@ -386,7 +390,10 @@ def segundos_pela_velocidade(trecho, destino):
                 if p.ts - q.ts <= 180 and q.sog is not None and q.sog >= 5]
     nos = statistics.median(recentes) if recentes else VELOCIDADE_PADRAO_NOS
     falta = distancia((p.lat, p.lon), base.STATIONS[destino]) * FATOR_DESVIO
-    return falta / (nos * 0.514444) + MANOBRA_S
+    metros, nos_no_fim = APROXIMACAO_LENTA.get(destino, (0, nos))
+    devagar = min(falta, metros)
+    return ((falta - devagar) / (nos * 0.514444)
+            + devagar / (min(nos, nos_no_fim) * 0.514444) + MANOBRA_S)
 
 
 def estimar_por_distancia(origem, trecho, destinos):
