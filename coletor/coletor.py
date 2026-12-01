@@ -2,8 +2,10 @@
 """
 Coletor na nuvem (Render ou Vercel Daemon): ouve o AISStream, aprende as
 viagens, guarda tudo no Redis e no Neon e publica o resumo que o site mostra.
-Não atende visitas. Se houver a variável PORT (Render), responde só /saude, para
-a verificação da hospedagem e o serviço que o mantém acordado.
+Não atende visitas. Se houver a variável PORT (Render), responde /saude, para a
+verificação da hospedagem e o serviço que o mantém acordado, e, só quando há
+SENHA_SAIDAS, a página /informar (saídas informadas à mão). As saídas informadas
+e as automáticas por horário estão em informadas.py.
 
 Variáveis obrigatórias:
   AISSTREAM_API_KEY
@@ -12,6 +14,7 @@ Variáveis obrigatórias:
 Opcionais:
   BARCAS_INTERVALO_S=20      de quanto em quanto tempo o site recebe dados
   BARCAS_ENVIOS_POR_DIA=4    envios da fila ao banco
+  SENHA_SAIDAS               senha (8 caracteres ou mais) que libera /informar
 
 O disco do servidor é temporário: a cada partida o histórico é refeito a partir
 do banco e da fila.
@@ -34,6 +37,7 @@ from pathlib import Path
 import barcas_rio_ais as base
 import chave as chaves
 import historico
+import informadas
 import nuvem
 import painel
 import previsao
@@ -50,12 +54,27 @@ def variavel(*nomes):
 
 
 class Saude(BaseHTTPRequestHandler):
-    """Só diz que o processo está de pé. Não mostra dados nem aceita comandos."""
+    """
+    Diz que o processo está de pé. Não mostra mais nada nem aceita comandos, a não
+    ser em /informar quando há senha configurada.
+    """
     timeout = 10
     server_version = "barcas"
     sys_version = ""
+    saidas = None  # informadas.Saidas
+
+    def pagina_de_saidas(self):
+        return bool(self.saidas and self.saidas.ativa
+                    and self.path.split("?")[0] == "/informar")
+
+    def do_POST(self):
+        if not self.pagina_de_saidas():
+            return self.send_error(501)
+        self.saidas.responder(self)
 
     def do_GET(self, corpo=True):
+        if self.pagina_de_saidas():
+            return self.saidas.responder(self)
         if self.path.split("?")[0] not in ("/", "/saude"):
             return self.send_error(404)
         texto = b"ok\n"
@@ -113,6 +132,12 @@ def main():
         intervalo_s=intervalo,
         envios_por_dia=max(1, int(os.environ.get("BARCAS_ENVIOS_POR_DIA") or 4)))
 
+    senha = (os.environ.get("SENHA_SAIDAS") or "").strip()
+    saidas = informadas.Saidas(senha, n.redis, os.environ.get("RENDER_EXTERNAL_URL"))
+    if senha and not saidas.ativa:
+        nuvem.avisar(f"SENHA_SAIDAS ignorada: use pelo menos {informadas.SENHA_MIN} caracteres")
+    Saude.saidas = saidas
+
     signal.signal(signal.SIGTERM, painel.encerrar)
     # Antes de esperar a trava: o Render só desliga o coletor antigo depois que
     # o novo responde.
@@ -142,6 +167,10 @@ def main():
             n.barcas_novas = dict(tracker.barcas)
 
         tracker.save_mmsi = salvar_mmsi
+        saidas.iniciar(lambda: dict(tracker.barcas))
+        resumir = tracker.resumo
+        tracker.resumo = lambda *a, **k: saidas.aplicar(
+            resumir(*a, **k), tracker.embarcacoes, tracker.historico)
         painel.INTERVALO_PAGINA_PUBLICA_S = intervalo
         caixas = [base.BBOX_GUANABARA]
         p = painel.Painel(tracker, caixas, chave, publico=True, outras=False)

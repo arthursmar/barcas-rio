@@ -219,6 +219,7 @@
     <div id="aviso-publico" hidden>Projeto independente, sem vínculo com a operadora das barcas.
       O sinal AIS pode falhar: confirme horários nos canais oficiais. Dados: AISStream.</div>
     <div>Mapa e linhas das barcas: © colaboradores do OpenStreetMap.</div>
+    <div id="linha-informar" hidden><a class="link" id="link-informar" target="_blank" rel="noopener">Informar saída de uma barca sem sinal</a> (pede senha)</div>
     <div>
       <button type="button" class="link" id="trocar-chave" hidden>trocar chave</button>
       <button type="button" class="link" id="esquecer-chave" hidden>esquecer chave salva</button>
@@ -292,7 +293,15 @@ function falta(chegada, agora) {
   return min >= 1 ? `em ${min} min` : min >= -2 ? "chegando" : "passou do previsto";
 }
 
+const nosInformados = r => [...new Set(r.nos)].map(v => num(v, 1)).join(" a ") + " nós";
+
 function base_da_previsao(r) {
+  if (r.metodo === "informada" && r.automatica) {
+    return `saída suposta pelo horário das ${hora(r.saida)}: nenhuma barca com sinal em ${r.origem} · sem sinal AIS`;
+  }
+  if (r.metodo === "informada") {
+    return `saída informada às ${hora(r.saida)}, ${nosInformados(r)} · sem sinal AIS, não confirmada`;
+  }
   const fonte = r.metodo === "histórico"
     ? `velocidade e ${r.viagens} viagens parecidas` + (hora(r.chegada_min) === hora(r.chegada_max) ? "" : `, entre ${hora(r.chegada_min)} e ${hora(r.chegada_max)}`)
     : "só pela velocidade";
@@ -346,7 +355,8 @@ function desenharAcerto(d) {
 }
 
 function acertoDaRota(d, r) {
-  const x = r.origem && d.acerto?.rotas[`${r.origem}>${r.destino}`];
+  // O acerto é medido em previsões feitas pelo AIS: não vale para saída informada.
+  const x = r.metodo !== "informada" && r.origem && d.acerto?.rotas[`${r.origem}>${r.destino}`];
   return x ? `nesta rota: ${num(x.acerto_pct)}% de acerto em ${quantas(x.viagens, "viagem", "viagens")}` : "";
 }
 
@@ -481,10 +491,12 @@ function desenharEstimativas(lista) {
     m.caminho.setLatLngs(r.caminho);
     m.ponto.setLatLng([r.lat, r.lon]).setIcon(iconeEstimado(r));
     const dica = elemento("div", "");
+    const informada = r.metodo === "informada";
     dica.append(elemento("strong", `${rotulo(e)} — posição estimada`),
-                elemento("div", `sem sinal ${ha(r.sem_sinal_s)}`),
+                elemento("div", informada ? `saída de ${r.origem} ${r.automatica ? "suposta pelo horário" : "informada"}: ${hora(r.saida)}` : `sem sinal ${ha(r.sem_sinal_s)}`),
                 elemento("div", resumoEstimativa(r)),
-                elemento("div", r.metodo === "histórico" ? "pela velocidade e por viagens parecidas" : "pela última velocidade"));
+                elemento("div", informada ? `a ${nosInformados(r)}, sem sinal AIS, não confirmada`
+                  : r.metodo === "histórico" ? "pela velocidade e por viagens parecidas" : "pela última velocidade"));
     m.ponto.setTooltipContent(dica);
   }
   for (const [mmsi, m] of estimadas) {
@@ -567,6 +579,9 @@ function desenhar(d) {
   ultimo = d;
   desenharChave(d);
   $("aviso-publico").hidden = !d.publico;
+  const informar = d.informar_url?.startsWith("https://") ? d.informar_url : null;
+  $("linha-informar").hidden = !informar;
+  if (informar) $("link-informar").href = informar;
   $("rotulo-outras").hidden = !!d.publico && !d.publico.outras;
   $("conexao").textContent = d.conexao.estado;
   $("conexao").className = d.conexao.estado.replace(" ", "-");
@@ -630,7 +645,8 @@ function desenhar(d) {
   for (const [mmsi, m] of marcas) {
     if (!ativos.has(mmsi)) { m.ponto.remove(); m.trilha.remove(); marcas.delete(mmsi); }
   }
-  desenharEstimativas(visiveis);
+  // Todas: uma barca com saída informada pode nunca ter mandado posição.
+  desenharEstimativas(d.embarcacoes);
 
   const itens = d.embarcacoes.filter(e => e.barca || (outras && e.posicao))
     .sort((a, b) => ordemDeSinal(a) - ordemDeSinal(b))  // sinal recente primeiro
@@ -640,7 +656,7 @@ function desenhar(d) {
     b.append(elemento("i", "", "sinal" + (comSinal(e) ? " vivo" : "")),
              elemento("strong", rotulo(e)), elemento("span", situacao(e.posicao), "meta"));
     if (e.estimativa) b.append(elemento("span", resumoEstimativa(e.estimativa), "estimada"));
-    b.disabled = !e.posicao;
+    b.disabled = !e.posicao && !e.estimativa;
     b.dataset.mmsi = e.mmsi;
     li.append(b);
     return li;
