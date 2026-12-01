@@ -54,6 +54,8 @@
   .cartao, li.item, .vazio { background:var(--cartao); border:1px solid var(--linha); border-radius:12px; box-shadow:var(--sombra); }
   #aviso-antigas { margin:12px 14px 0; padding:9px 12px; border-radius:10px; border:1px solid var(--aviso); background:color-mix(in srgb, var(--aviso) 16%, var(--cartao)); font-size:12px; }
   #aviso-antigas::before { content:"⚠ "; }
+  /* dados de antes de a página ser escondida, ainda sem resposta nova */
+  body.desatualizado :is(#numeros, #chegadas, #partidas, #lista, .leaflet-marker-pane, .leaflet-overlay-pane) { opacity:.4; }
 
   /* chave (só no painel do computador) */
   #form-chave { margin:12px 14px 0; padding:13px; }
@@ -679,23 +681,83 @@ $("outras").addEventListener("change", () => ultimo && desenhar(ultimo));
 
 const emCasa = ["127.0.0.1", "localhost"].includes(location.hostname);
 
+// Quem volta ao site (no celular, muitas vezes horas depois) deve ver dados de
+// agora: o navegador congela a página escondida, então pedimos ao reaparecer.
+const DADOS_VELHOS_MS = 60000;
+let proximo = null, pedido = null, pedidoEm = 0, recebidoEm = 0, falhas = 0, versao = null;
+
+function agendar() {
+  clearTimeout(proximo);
+  const normal = (ultimo?.publico?.intervalo_s || 2) * 1000;
+  // Depois de uma falha, tenta logo: a rede do celular demora a voltar.
+  proximo = setTimeout(atualizar, falhas ? Math.min(normal, 2000 * 2 ** (falhas - 1)) : normal);
+}
+
 async function atualizar() {
   // No site, aba escondida não gasta a internet de ninguém.
-  if (!(ultimo?.publico && document.hidden)) {
-    try {
-      const r = await fetch("/estado", { signal: AbortSignal.timeout(15000) });
-      if (!r.ok) throw new Error(r.status);
-      desenhar(ajustarAtraso(await r.json()));
-    } catch (err) {
-      $("conexao").textContent = emCasa ? "painel desligado" : "sem resposta do site";
-      $("conexao").className = "offline";
-      $("detalhe").textContent = emCasa ? "rode python painel.py novamente" : "tentando de novo…";
-      console.error(err);
-    }
+  if (ultimo?.publico && document.hidden) return agendar();
+  pedido?.abort();  // um pedido antigo pode ter ficado preso enquanto a página dormia
+  const este = pedido = new AbortController();
+  pedidoEm = Date.now();
+  const prazo = setTimeout(() => este.abort(), 15000);
+  try {
+    const r = await fetch("/estado", { signal: este.signal, cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const dados = await r.json();
+    if (este !== pedido) return;  // já há um pedido mais novo
+    desenhar(ajustarAtraso(dados));
+    document.body.classList.remove("desatualizado");
+    recebidoEm = Date.now();
+    falhas = 0;
+  } catch (err) {
+    if (este !== pedido) return;
+    falhas++;
+    $("conexao").textContent = emCasa ? "painel desligado" : "sem resposta do site";
+    $("conexao").className = "offline";
+    $("detalhe").textContent = emCasa ? "rode python painel.py novamente" : "tentando de novo…";
+    console.error(err);
+  } finally {
+    clearTimeout(prazo);
   }
-  setTimeout(atualizar, (ultimo?.publico?.intervalo_s || 2) * 1000);
+  agendar();
 }
+
+// Se o site ganhou uma versão nova enquanto a página estava aberta, recarrega.
+async function conferirVersao() {
+  try {
+    const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(15000) });
+    const nova = r.ok && r.headers.get("etag")?.replace(/^W\//, "");
+    if (!nova) return;  // o painel em casa não informa a versão
+    if (versao && nova !== versao) location.reload();
+    versao = nova;
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function voltar() {
+  // Voltar à página dispara vários avisos juntos: basta um pedido.
+  if (document.hidden || Date.now() - pedidoEm < 2000) return;
+  if (ultimo && Date.now() - recebidoEm > DADOS_VELHOS_MS) {
+    // Não deixa horários vencidos parecerem atuais enquanto os novos não chegam.
+    document.body.classList.add("desatualizado");
+    $("conexao").textContent = "atualizando…";
+    $("conexao").className = "atualizando";
+    $("detalhe").textContent = $("contagem").textContent = "";
+    $("aviso-antigas").textContent = `Atualizando: o que está na tela é de ${ha(Math.floor((Date.now() - recebidoEm) / 1000))}.`;
+    $("aviso-antigas").hidden = false;
+  }
+  falhas = 0;
+  atualizar();
+  conferirVersao();
+}
+
+document.addEventListener("visibilitychange", voltar);
+window.addEventListener("pageshow", voltar);   // volta pelo histórico do navegador
+window.addEventListener("focus", voltar);
+window.addEventListener("online", voltar);     // a internet voltou
 atualizar();
+conferirVersao();
 </script>
 </body>
 </html>
