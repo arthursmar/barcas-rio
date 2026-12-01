@@ -9,8 +9,9 @@ Como funciona:
      projetadas a partir das posições vistas mais perto de cada uma. Essas
      travessias não têm traçado e não servem para comparar posições.
   2. Para uma barca em movimento, procura viagens passadas que passaram perto
-     da posição atual, no mesmo rumo. O destino é o mais frequente entre elas e
-     o tempo restante é a mediana do que faltava para cada uma chegar.
+     da posição atual, no mesmo rumo. O destino é o mais frequente entre elas.
+     O tempo restante vem principalmente da velocidade atual e da distância que
+     falta, ajustado pela mediana do que faltava para cada uma delas chegar.
   3. Com menos de 3 viagens parecidas, usa distância / velocidade, que é bem
      menos confiável e aparece marcada assim.
 
@@ -79,10 +80,14 @@ VIAGENS_POR_ROTA = 60           # só as mais recentes
 VIAGENS_AVALIADAS = 200         # --avaliar testa as mais recentes
 DIAS_DE_HISTORICO = 90
 
-# Estimativa por distância (sem histórico). São suposições, não medições.
+# Estimativa pela velocidade e pela distância que falta. São suposições, não
+# medições.
 FATOR_DESVIO = 1.15
 VELOCIDADE_PADRAO_NOS = 10
 MANOBRA_S = 120
+# Com viagens parecidas gravadas, quanto a velocidade pesa no horário de chegada
+# (o resto vem do tempo que elas levaram).
+PESO_VELOCIDADE = 0.8
 
 POSICAO_VELHA_S = 600
 
@@ -362,11 +367,26 @@ def estimar(mmsi, origem, trecho, viagens):
             proprias = [s for s, m in restantes if m == mmsi]
             usar = sorted(proprias if len(proprias) >= MINIMO_VIAGENS
                           else [s for s, _ in restantes])
+            antigas = statistics.median(usar)
+            segundos = (PESO_VELOCIDADE * segundos_pela_velocidade(trecho, destino)
+                        + (1 - PESO_VELOCIDADE) * antigas)
+            # A faixa mantém a largura vista no histórico, em torno do novo horário.
+            ajuste = segundos - antigas
+            minimo, maximo = (max(0, quantil(usar, q) + ajuste) for q in (0.2, 0.8))
             return resultado(origem, destino, confianca, "histórico", p.ts,
-                             statistics.median(usar), quantil(usar, 0.2), quantil(usar, 0.8),
-                             len(usar))
+                             segundos, minimo, maximo, len(usar))
 
     return estimar_por_distancia(origem, trecho, destinos)
+
+
+def segundos_pela_velocidade(trecho, destino):
+    """Tempo até o destino com a velocidade dos últimos minutos."""
+    p = trecho[-1]
+    recentes = [q.sog for q in trecho
+                if p.ts - q.ts <= 180 and q.sog is not None and q.sog >= 5]
+    nos = statistics.median(recentes) if recentes else VELOCIDADE_PADRAO_NOS
+    falta = distancia((p.lat, p.lon), base.STATIONS[destino]) * FATOR_DESVIO
+    return falta / (nos * 0.514444) + MANOBRA_S
 
 
 def estimar_por_distancia(origem, trecho, destinos):
@@ -378,12 +398,9 @@ def estimar_por_distancia(origem, trecho, destinos):
         (diferenca_rumo(rumo_entre(aqui, base.STATIONS[d]), p.cog), d) for d in destinos)
     if desvio > 75:
         return None
-    recentes = [q.sog for q in trecho
-                if p.ts - q.ts <= 180 and q.sog is not None and q.sog >= 5]
-    nos = statistics.median(recentes) if recentes else VELOCIDADE_PADRAO_NOS
-    segundos = distancia(aqui, base.STATIONS[destino]) * FATOR_DESVIO / (nos * 0.514444) + MANOBRA_S
     confianca = "média" if len(destinos) == 1 else "baixa"
-    return resultado(origem, destino, confianca, "distância", p.ts, segundos)
+    return resultado(origem, destino, confianca, "distância", p.ts,
+                     segundos_pela_velocidade(trecho, destino))
 
 
 def quantil(ordenados, q):

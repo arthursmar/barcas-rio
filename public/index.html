@@ -294,8 +294,8 @@ function falta(chegada, agora) {
 
 function base_da_previsao(r) {
   const fonte = r.metodo === "histórico"
-    ? `${r.viagens} viagens parecidas` + (hora(r.chegada_min) === hora(r.chegada_max) ? "" : `, entre ${hora(r.chegada_min)} e ${hora(r.chegada_max)}`)
-    : "só pela distância";
+    ? `velocidade e ${r.viagens} viagens parecidas` + (hora(r.chegada_min) === hora(r.chegada_max) ? "" : `, entre ${hora(r.chegada_min)} e ${hora(r.chegada_max)}`)
+    : "só pela velocidade";
   return `${fonte} · confiança ${r.confianca}`;
 }
 
@@ -328,7 +328,7 @@ function desenharAcerto(d) {
     const par = (nome, valor) => lista.append(elemento("dt", nome), elemento("dd", valor));
     if (g.erro_min != null) par("Erro médio", `${num(g.erro_min, 1)} min`);
     par("Destino certo", `${num(g.destino_pct)}%`);
-    for (const [nome, r] of [["Com histórico", a.historico], ["Só pela distância", a.distancia]]) {
+    for (const [nome, r] of [["Velocidade e histórico", a.historico], ["Só pela velocidade", a.distancia]]) {
       if (r) par(`${nome} (${quantas(r.previsoes, "previsão", "previsões")})`, `${num(r.acerto_pct)}%`);
     }
     linhas.push(lista, elemento("div", `Medido em ${quantas(a.viagens, "viagem", "viagens")}` +
@@ -484,7 +484,7 @@ function desenharEstimativas(lista) {
     dica.append(elemento("strong", `${rotulo(e)} — posição estimada`),
                 elemento("div", `sem sinal ${ha(r.sem_sinal_s)}`),
                 elemento("div", resumoEstimativa(r)),
-                elemento("div", r.metodo === "histórico" ? "pelo tempo de viagens parecidas" : "pela última velocidade"));
+                elemento("div", r.metodo === "histórico" ? "pela velocidade e por viagens parecidas" : "pela última velocidade"));
     m.ponto.setTooltipContent(dica);
   }
   for (const [mmsi, m] of estimadas) {
