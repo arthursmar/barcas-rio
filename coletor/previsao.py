@@ -57,7 +57,14 @@ LIGACAO_UNICA = {"Cocotá": "Praça XV", "Paquetá": "Praça XV"}
 DISTANCIA_MAX_LINHA_UNICA_M = 1000
 
 
+# Viagens sem passageiros, só para levar a barca de uma estação a outra. Não são
+# linha: ficam fora do histórico de viagens e nunca são destino previsto.
+REPOSICIONAMENTO = {frozenset({"Charitas", "Arariboia"})}
+
+
 def ligacao_possivel(origem, destino):
+    if frozenset({origem, destino}) in REPOSICIONAMENTO:
+        return False
     return all((origem != e or destino == unica) and (destino != e or origem == unica)
                for e, unica in LIGACAO_UNICA.items())
 
@@ -87,7 +94,24 @@ VELOCIDADE_PADRAO_NOS = 10
 MANOBRA_S = 120
 # Com viagens parecidas gravadas, quanto a velocidade pesa no horário de chegada
 # (o resto vem do tempo que elas levaram).
-PESO_VELOCIDADE = 0.8
+# 0,5 testado em 06/12/2026 contra 948 previsões: acerto de 73,6% para 75,4%
+# sozinho (0,8 dava peso demais à velocidade de quem ainda está saindo).
+PESO_VELOCIDADE = 0.5
+# Abaixo disto a velocidade atual não vale para o resto da viagem: a barca ainda
+# está saindo ou manobrando. A conta usa este piso.
+VELOCIDADE_PISO_NOS = 9
+# Exceção: barca cuja velocidade típica navegando (mediana nas próprias viagens)
+# fica abaixo do piso, como a Charitas e a Ingá II (8,5 nós). Para ela o piso é
+# essa velocidade típica. Precisa de ao menos esta quantidade de posições.
+PISO_POSICOES_MINIMAS = 15
+
+# Correção do viés: a previsão desconta o erro mediano que já cometeu na mesma
+# rota, com o mesmo tempo restante (faixas de 5 min), se houver casos bastantes.
+VIES_MINIMO_CASOS = 10
+VIES_FAIXA_S = 300
+VIES_FAIXAS = 5
+VIES_VIAGENS = 300   # só as viagens mais recentes entram na conta
+VIES_CASOS_MAX = 200  # por rota e faixa, os mais recentes
 
 POSICAO_VELHA_S = 600
 
@@ -330,12 +354,76 @@ def destinos_possiveis(origem, p, viagens):
             and (n not in LIGACAO_UNICA or na_linha(n, LIGACAO_UNICA[n], p))}
 
 
-def estimar(mmsi, origem, trecho, viagens):
+def _chave_vies(origem, destino, segundos):
+    return origem, destino, min(int(max(0, segundos) // VIES_FAIXA_S), VIES_FAIXAS - 1)
+
+
+_ERROS_POR_VIAGEM = {}  # (mmsi, chegada) -> [(chave, erro em segundos)]
+_VIES_CACHE = [None, None]
+
+
+def tabela_de_vies(viagens):
+    """{chave: erro mediano em segundos} das previsões já feitas nas viagens passadas.
+
+    Cada viagem é refeita uma vez só, com as viagens que terminaram antes dela, e o
+    resultado fica guardado. `viagens` deve estar em ordem de chegada.
+    """
+    if not viagens:
+        return {}
+    marca = (len(viagens), viagens[-1].pontos[-1].ts, viagens[0].pontos[-1].ts)
+    if _VIES_CACHE[0] == marca:
+        return _VIES_CACHE[1]
+    recentes = viagens[-VIES_VIAGENS:]
+    inicio = len(viagens) - len(recentes)
+    casos = {}
+    for i, v in enumerate(recentes, inicio):
+        chave_v = (v.mmsi, v.pontos[-1].ts)
+        erros = _ERROS_POR_VIAGEM.get(chave_v)
+        if erros is None:
+            anteriores = [a for a in viagens[:i] if a.pontos[-1].ts <= v.pontos[0].ts]
+            erros = []
+            for trecho in amostras(v):
+                r = estimar(v.mmsi, v.origem, trecho, anteriores, corrigir=False)
+                if r and r["situacao"] == "navegando" and r["destino"] == v.destino:
+                    restante = r["chegada"] - trecho[-1].ts
+                    erros.append((_chave_vies(v.origem, v.destino, restante),
+                                  r["chegada"] - v.pontos[-1].ts))
+            _ERROS_POR_VIAGEM[chave_v] = erros
+        for chave, erro in erros:
+            casos.setdefault(chave, []).append(erro)
+    tabela = {k: statistics.median(l[-VIES_CASOS_MAX:]) for k, l in casos.items()
+              if len(l) >= VIES_MINIMO_CASOS}
+    _VIES_CACHE[:] = [marca, tabela]
+    return tabela
+
+
+def corrigir_vies(r, origem, viagens):
+    """Desloca a chegada prevista (e a faixa) pelo erro típico já medido."""
+    if not r or r["situacao"] != "navegando":
+        return r
+    agora = r["chegada"] - r["segundos"]
+    desvio = tabela_de_vies(viagens).get(_chave_vies(origem, r["destino"], r["segundos"]))
+    if not desvio:
+        return r
+    novo = max(MANOBRA_S / 2, r["segundos"] - desvio)
+    ajuste = novo - r["segundos"]
+    r = dict(r, chegada=agora + novo, segundos=novo, vies_s=-ajuste)
+    for k in ("chegada_min", "chegada_max"):
+        if r.get(k) is not None:
+            r[k] = max(agora, r[k] + ajuste)
+    return r
+
+
+def estimar(mmsi, origem, trecho, viagens, corrigir=True):
+    if corrigir:
+        return corrigir_vies(estimar(mmsi, origem, trecho, viagens, corrigir=False),
+                             origem, viagens)
     p = trecho[-1]
     estacao = parado_em(p)
     if estacao:
         return {"situacao": "atracada", "estacao": estacao}
     destinos = destinos_possiveis(origem, p, viagens)
+    piso = piso_da_barca(mmsi, viagens)
 
     por_rota = Counter()
     parecidas = []  # (destino, segundos restantes, mmsi, peso)
@@ -372,7 +460,7 @@ def estimar(mmsi, origem, trecho, viagens):
             usar = sorted(proprias if len(proprias) >= MINIMO_VIAGENS
                           else [s for s, _ in restantes])
             antigas = statistics.median(usar)
-            segundos = (PESO_VELOCIDADE * segundos_pela_velocidade(trecho, destino)
+            segundos = (PESO_VELOCIDADE * segundos_pela_velocidade(trecho, destino, piso)
                         + (1 - PESO_VELOCIDADE) * antigas)
             # A faixa mantém a largura vista no histórico, em torno do novo horário.
             ajuste = segundos - antigas
@@ -380,15 +468,25 @@ def estimar(mmsi, origem, trecho, viagens):
             return resultado(origem, destino, confianca, "histórico", p.ts,
                              segundos, minimo, maximo, len(usar))
 
-    return estimar_por_distancia(origem, trecho, destinos)
+    return estimar_por_distancia(origem, trecho, destinos, piso)
 
 
-def segundos_pela_velocidade(trecho, destino):
+def piso_da_barca(mmsi, viagens):
+    """Velocidade mínima usada na conta para esta barca, em nós."""
+    rapidos = [q.sog for v in viagens if v.mmsi == mmsi
+               for q in v.pontos if q.sog is not None and q.sog >= 5]
+    if len(rapidos) < PISO_POSICOES_MINIMAS:
+        return VELOCIDADE_PISO_NOS
+    return min(VELOCIDADE_PISO_NOS, statistics.median(rapidos))
+
+
+def segundos_pela_velocidade(trecho, destino, piso=VELOCIDADE_PISO_NOS):
     """Tempo até o destino com a velocidade dos últimos minutos."""
     p = trecho[-1]
     recentes = [q.sog for q in trecho
                 if p.ts - q.ts <= 180 and q.sog is not None and q.sog >= 5]
     nos = statistics.median(recentes) if recentes else VELOCIDADE_PADRAO_NOS
+    nos = max(nos, piso)
     falta = distancia((p.lat, p.lon), base.STATIONS[destino]) * FATOR_DESVIO
     metros, nos_no_fim = APROXIMACAO_LENTA.get(destino, (0, nos))
     devagar = min(falta, metros)
@@ -396,7 +494,7 @@ def segundos_pela_velocidade(trecho, destino):
             + devagar / (min(nos, nos_no_fim) * 0.514444) + MANOBRA_S)
 
 
-def estimar_por_distancia(origem, trecho, destinos):
+def estimar_por_distancia(origem, trecho, destinos, piso=VELOCIDADE_PISO_NOS):
     p = trecho[-1]
     if p.cog is None or p.sog is None or p.sog < 3 or not destinos:
         return None
@@ -407,7 +505,7 @@ def estimar_por_distancia(origem, trecho, destinos):
         return None
     confianca = "média" if len(destinos) == 1 else "baixa"
     return resultado(origem, destino, confianca, "distância", p.ts,
-                     segundos_pela_velocidade(trecho, destino))
+                     segundos_pela_velocidade(trecho, destino, piso))
 
 
 def quantil(ordenados, q):
@@ -421,6 +519,7 @@ def resultado(origem, destino, confianca, metodo, ts, segundos, minimo=None, max
         "situacao": "navegando", "origem": origem, "destino": destino,
         "confianca": confianca, "metodo": metodo, "viagens": n,
         "chegada": ts + segundos,
+        "segundos": segundos,
         "chegada_min": None if minimo is None else ts + minimo,
         "chegada_max": None if maximo is None else ts + maximo,
     }
