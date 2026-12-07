@@ -124,7 +124,24 @@ class Banco:
                       "lat double precision NOT NULL, lon double precision NOT NULL, "
                       "sog double precision, cog double precision, PRIMARY KEY (mmsi, ts))")
             c.execute("CREATE TABLE IF NOT EXISTS barcas (mmsi text PRIMARY KEY, nome text)")
+            # Resultado diário de aprender.py: acerto medido e parâmetros escolhidos.
+            c.execute("CREATE TABLE IF NOT EXISTS aprendizado ("
+                      "medido_em double precision PRIMARY KEY, resultado text NOT NULL)")
         self._executar(acao)
+
+    def gravar_aprendizado(self, resultado):
+        self._executar(lambda c: c.execute(
+            "INSERT INTO aprendizado (medido_em, resultado) VALUES (%s, %s) "
+            "ON CONFLICT (medido_em) DO NOTHING",
+            (resultado["medido_em"], json.dumps(resultado, ensure_ascii=False))))
+
+    def ler_aprendizado(self, limite=30):
+        """Os resultados mais recentes, do mais antigo ao mais novo."""
+        def acao(c):
+            c.execute("SELECT resultado FROM aprendizado ORDER BY medido_em DESC LIMIT %s",
+                      (limite,))
+            return [json.loads(r[0]) for r in c.fetchall()][::-1]
+        return self._executar(acao)
 
     def gravar(self, linhas):
         self._executar(lambda c: c.executemany(

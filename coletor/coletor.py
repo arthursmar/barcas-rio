@@ -16,6 +16,10 @@ Opcionais:
   BARCAS_ENVIOS_POR_DIA=4    envios da fila ao banco
   SENHA_SAIDAS               senha (8 caracteres ou mais) que libera /informar
 
+Uma vez por dia (HORA_DO_APRENDIZADO), aprender.py mede o acerto da previsão
+e ajusta os parâmetros dela, num processo à parte e com prioridade baixa. O
+resultado fica no banco (tabela aprendizado) e em /aprendizado.
+
 O disco do servidor é temporário: a cada partida o histórico é refeito a partir
 do banco e da fila.
 
@@ -27,6 +31,7 @@ import asyncio
 import json
 import os
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -43,6 +48,11 @@ import painel
 import previsao
 
 SEMENTE = Path(__file__).resolve().with_name("semente.db")
+APRENDER = Path(__file__).resolve().with_name("aprender.py")
+HORA_DO_APRENDIZADO = 4          # hora local, com pouco movimento
+APRENDER_LIMITE_S = 3 * 3600
+APRENDER_ATRASADO_S = 26 * 3600  # sem resultado há mais que isso: roda logo após a partida
+APRENDER_LOGO_S = 900
 
 
 def variavel(*nomes):
@@ -62,6 +72,7 @@ class Saude(BaseHTTPRequestHandler):
     server_version = "barcas"
     sys_version = ""
     saidas = None  # informadas.Saidas
+    aprendizado = []  # resultados de aprender.py, do mais antigo ao mais novo
 
     def pagina_de_saidas(self):
         return bool(self.saidas and self.saidas.ativa
@@ -75,11 +86,16 @@ class Saude(BaseHTTPRequestHandler):
     def do_GET(self, corpo=True):
         if self.pagina_de_saidas():
             return self.saidas.responder(self)
-        if self.path.split("?")[0] not in ("/", "/saude"):
+        caminho = self.path.split("?")[0]
+        if caminho == "/aprendizado":
+            texto, tipo = json.dumps(self.aprendizado, ensure_ascii=False).encode("utf-8"), \
+                "application/json; charset=utf-8"
+        elif caminho in ("/", "/saude"):
+            texto, tipo = b"ok\n", "text/plain"
+        else:
             return self.send_error(404)
-        texto = b"ok\n"
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(texto)))
         self.end_headers()
         if corpo:
@@ -109,12 +125,57 @@ def preparar(n):
             n._tentar(f"juntar {arquivo.name}", lambda: nuvem.avisar(
                 "{}: {} posições lidas, {} novas".format(arquivo.name, *n.importar(arquivo))))
     base.MMSI_FILE.write_text(json.dumps(n.ler_barcas(), ensure_ascii=False), encoding="utf-8")
+    # Parâmetros aprendidos nos dias anteriores.
+    n._tentar("ler o aprendizado", lambda: Saude.aprendizado.extend(n.banco.ler_aprendizado()))
+    if Saude.aprendizado:
+        mudou = previsao.aplicar_parametros(Saude.aprendizado[-1].get("parametros"))
+        nuvem.avisar(f"parâmetros aprendidos: {previsao.parametros()}"
+                     + ("" if mudou else " (os de fábrica)"))
     linhas = n.ler_historico(time.time() - previsao.DIAS_DE_HISTORICO * 86400)
     local = historico.Historico()
     with local.db:
         local.db.executemany("INSERT INTO posicoes VALUES (?,?,?,?,?,?)", linhas)
     local.db.close()
     nuvem.avisar(f"histórico carregado: {len(linhas)} posições")
+
+
+def espera_ate_aprender(agora):
+    """Segundos até a próxima HORA_DO_APRENDIZADO local."""
+    t = time.localtime(agora)
+    alvo = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, HORA_DO_APRENDIZADO, 0, 0, 0, 0, -1))
+    if alvo <= agora:
+        alvo = time.mktime((t.tm_year, t.tm_mon, t.tm_mday + 1, HORA_DO_APRENDIZADO, 0, 0, 0, 0, -1))
+    return alvo - agora
+
+
+def aprender_agora(n, tracker, pasta):
+    """Roda aprender.py sobre o histórico da pasta e aplica o que ele escolher."""
+    r = subprocess.run(
+        [sys.executable, str(APRENDER), "--pasta", pasta,
+         "--atuais", json.dumps(previsao.parametros())],
+        cwd=str(APRENDER.parent), capture_output=True, text=True,
+        timeout=APRENDER_LIMITE_S, preexec_fn=lambda: os.nice(19))
+    if r.returncode:
+        raise RuntimeError(f"aprender.py saiu com {r.returncode}: {r.stderr.strip()[-300:]}")
+    resultado = json.loads(r.stdout)
+    mudou = previsao.aplicar_parametros(resultado["parametros"])
+    if mudou:
+        tracker.placar.medidas.clear()  # o acerto do site passa a medir com os novos
+    Saude.aprendizado[:] = (Saude.aprendizado + [resultado])[-30:]
+    n.banco.gravar_aprendizado(resultado)
+    depois = resultado.get("depois") or {}
+    nuvem.avisar(f"aprendizado: acerto {depois.get('acerto_pct')}% em "
+                 f"{depois.get('previsoes')} previsões; mudou {mudou or 'nada'}")
+
+
+def rotina_de_aprendizado(n, tracker, pasta):
+    ultimo = Saude.aprendizado[-1]["medido_em"] if Saude.aprendizado else 0
+    agora = time.time()
+    espera = (APRENDER_LOGO_S if agora - ultimo > APRENDER_ATRASADO_S
+              else espera_ate_aprender(agora))
+    while not n.parar.wait(espera):
+        n._tentar("aprender", lambda: aprender_agora(n, tracker, pasta))
+        espera = espera_ate_aprender(time.time()) + 60
 
 
 def main():
@@ -159,6 +220,8 @@ def main():
         os.chdir(tempfile.mkdtemp(prefix="barcas-"))
         preparar(n)
         tracker = painel.PainelTracker()
+        threading.Thread(target=rotina_de_aprendizado, args=(n, tracker, os.getcwd()),
+                         daemon=True).start()
         tracker.historico.ao_gravar = n.enfileirar
         salvar_local = tracker.save_mmsi
 

@@ -113,6 +113,52 @@ VIES_FAIXAS = 5
 VIES_VIAGENS = 300   # só as viagens mais recentes entram na conta
 VIES_CASOS_MAX = 200  # por rota e faixa, os mais recentes
 
+# Destino aprendido: na saída, as rotas dividem o mesmo caminho (Praça XV para
+# Arariboia ou Charitas), e só a posição não diz para onde a barca vai. O voto
+# das viagens parecidas é multiplicado pela chance de cada destino dada a
+# estação de onde a barca veio na viagem anterior, a barca e a hora da saída,
+# contadas nas viagens passadas. 0 desliga.
+PESO_DESTINO_APRENDIDO = 2.0
+DESTINO_VIAGEM_ANTERIOR_S = 3 * 3600  # a viagem anterior conta se acabou até 3 h antes
+DESTINO_FAIXA_HORAS = 3
+DESTINO_MINIMO_VIAGENS = 10           # da mesma origem, para usar o aprendido
+
+# Faixa de horário mostrada: do quantil FAIXA_QUANTIL ao 1 - FAIXA_QUANTIL dos
+# tempos das viagens parecidas.
+FAIXA_QUANTIL = 0.2
+
+# O que aprender.py ajusta sozinho todo dia, com os valores que pode testar. A
+# exceção das barcas lentas (piso pela própria velocidade) fica fixa.
+AJUSTAVEIS = {
+    "PESO_VELOCIDADE": (0.3, 0.4, 0.5, 0.6, 0.7),
+    "VELOCIDADE_PISO_NOS": (8, 9, 10),
+    "PESO_DESTINO_APRENDIDO": (0, 1, 2, 4),
+    "FAIXA_QUANTIL": (0.2, 0.15, 0.1, 0.05),
+}
+
+
+def parametros():
+    return {nome: globals()[nome] for nome in AJUSTAVEIS}
+
+
+def aplicar_parametros(valores):
+    """Troca os ajustáveis (só os conhecidos, dentro dos limites testados) e
+    esquece o que foi calculado com os antigos. Devolve os que mudaram."""
+    mudou = {}
+    for nome, valor in (valores or {}).items():
+        opcoes = AJUSTAVEIS.get(nome)
+        if not opcoes or not isinstance(valor, (int, float)) \
+                or not min(opcoes) <= valor <= max(opcoes):
+            continue
+        if globals()[nome] != valor:
+            globals()[nome] = valor
+            mudou[nome] = valor
+    if mudou:
+        _ERROS_POR_VIAGEM.clear()
+        _VIES_CACHE[:] = [None, None]
+    return mudou
+
+
 POSICAO_VELHA_S = 600
 
 # Trecho final em que as barcas reduzem muito antes de atracar:
@@ -414,6 +460,68 @@ def corrigir_vies(r, origem, viagens):
     return r
 
 
+def _faixa_horaria(ts):
+    return datetime.fromtimestamp(ts).hour // DESTINO_FAIXA_HORAS
+
+
+_DESTINOS_CACHE = [None, None]
+
+
+def tabela_de_destinos(viagens):
+    """Contagens de destino por origem e por contexto (veio de, barca, hora).
+
+    `viagens` deve estar em ordem de chegada."""
+    if not viagens:
+        return None
+    marca = (len(viagens), viagens[-1].pontos[-1].ts, viagens[0].pontos[-1].ts)
+    if _DESTINOS_CACHE[0] == marca:
+        return _DESTINOS_CACHE[1]
+    rotas = Counter()                       # (origem, destino)
+    contexto = [Counter(), Counter(), Counter()]  # (origem, destino, valor)
+    valores = [{}, {}, {}]                  # origem -> valores vistos
+    ultima = {}
+    for v in viagens:
+        ant = ultima.get(v.mmsi)
+        ultima[v.mmsi] = v
+        saida = partida(v.pontos)
+        veio = (ant.origem if ant and ant.destino == v.origem
+                and saida - ant.pontos[-1].ts <= DESTINO_VIAGEM_ANTERIOR_S else None)
+        rotas[v.origem, v.destino] += 1
+        for i, x in enumerate((veio, v.mmsi, _faixa_horaria(saida))):
+            contexto[i][v.origem, v.destino, x] += 1
+            valores[i].setdefault(v.origem, set()).add(x)
+    tabela = (rotas, contexto, valores)
+    _DESTINOS_CACHE[:] = [marca, tabela]
+    return tabela
+
+
+def destino_aprendido(mmsi, origem, saida, destinos, viagens):
+    """{destino: chance} pela viagem anterior, pela barca e pela hora, ou None."""
+    tabela = tabela_de_destinos(viagens)
+    if not tabela or not origem:
+        return None
+    rotas, contexto, valores = tabela
+    n = {d: rotas[origem, d] for d in destinos}
+    total = sum(n.values())
+    if total < DESTINO_MINIMO_VIAGENS:
+        return None
+    veio = None
+    for v in reversed(viagens):
+        if v.mmsi == mmsi and v.pontos[-1].ts <= saida:
+            if v.destino == origem and saida - v.pontos[-1].ts <= DESTINO_VIAGEM_ANTERIOR_S:
+                veio = v.origem
+            break
+    chance = {}
+    for d in destinos:
+        c = (n[d] + 1) / (total + len(destinos))
+        for i, x in enumerate((veio, mmsi, _faixa_horaria(saida))):
+            vistos = len(valores[i].get(origem, ())) + 1
+            c *= (contexto[i][origem, d, x] + 1) / (n[d] + vistos)
+        chance[d] = c
+    soma = sum(chance.values())
+    return {d: c / soma for d, c in chance.items()}
+
+
 def estimar(mmsi, origem, trecho, viagens, corrigir=True):
     if corrigir:
         return corrigir_vies(estimar(mmsi, origem, trecho, viagens, corrigir=False),
@@ -444,6 +552,11 @@ def estimar(mmsi, origem, trecho, viagens, corrigir=True):
         pesos = Counter()
         for d, _, _, peso in parecidas:
             pesos[d] += peso
+        if PESO_DESTINO_APRENDIDO and len(pesos) > 1:
+            chance = destino_aprendido(mmsi, origem, partida(trecho), set(pesos), viagens)
+            if chance:
+                for d in pesos:
+                    pesos[d] *= chance[d] ** PESO_DESTINO_APRENDIDO
         destino = pesos.most_common(1)[0][0]
         parte = pesos[destino] / sum(pesos.values())
         votos = sum(d == destino for d, *_ in parecidas)
@@ -464,7 +577,8 @@ def estimar(mmsi, origem, trecho, viagens, corrigir=True):
                         + (1 - PESO_VELOCIDADE) * antigas)
             # A faixa mantém a largura vista no histórico, em torno do novo horário.
             ajuste = segundos - antigas
-            minimo, maximo = (max(0, quantil(usar, q) + ajuste) for q in (0.2, 0.8))
+            minimo, maximo = (max(0, quantil(usar, q) + ajuste)
+                              for q in (FAIXA_QUANTIL, 1 - FAIXA_QUANTIL))
             return resultado(origem, destino, confianca, "histórico", p.ts,
                              segundos, minimo, maximo, len(usar))
 
