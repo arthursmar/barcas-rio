@@ -62,6 +62,20 @@ DISTANCIA_MAX_LINHA_UNICA_M = 1000
 REPOSICIONAMENTO = {frozenset({"Charitas", "Arariboia"})}
 
 
+# Barcas travadas numa linha (pedido do arthur em 09/12): a CHARITAS só faz
+# Praça XV ↔ Cocotá, então só pode ir para a outra ponta dessa linha.
+LINHA_FIXA = {"710102046": ("Praça XV", "Cocotá")}
+
+
+def destinos_da_linha_fixa(mmsi, origem, destinos):
+    pontas = LINHA_FIXA.get(mmsi)
+    if not pontas:
+        return destinos
+    if origem in pontas:
+        return {pontas[1] if origem == pontas[0] else pontas[0]}
+    return set(pontas)
+
+
 def ligacao_possivel(origem, destino):
     if frozenset({origem, destino}) in REPOSICIONAMENTO:
         return False
@@ -530,7 +544,7 @@ def estimar(mmsi, origem, trecho, viagens, corrigir=True):
     estacao = parado_em(p)
     if estacao:
         return {"situacao": "atracada", "estacao": estacao}
-    destinos = destinos_possiveis(origem, p, viagens)
+    destinos = destinos_da_linha_fixa(mmsi, origem, destinos_possiveis(origem, p, viagens))
     piso = piso_da_barca(mmsi, viagens)
 
     por_rota = Counter()
