@@ -38,6 +38,19 @@ SUAVIZACAO_MIN = 2.5
 PESO_POR_VEZ = 0.9         # ocorrências recentes pesam mais na escolha da barca
 PONTOS_TRACADO = 40
 
+# Horários fixos (pedido do arthur em 09/12): a linha do Cocotá tem poucas
+# viagens, então fica travada nos horários vistos de 27/11 a 09/12 (a CHARITAS
+# vai e volta 3 vezes por dia útil). O Anexo I do edital lista Praça XV→Cocotá
+# 17:30, 18:40, 19:50 e Cocotá→Praça XV 07:00, 08:00, 09:20, mas a operação
+# alterna os sentidos: 08:00 e 18:40 saem da outra ponta. Um horário aprendido
+# perto destes (até TOLERANCIA_MIN) vale no lugar do fixo.
+GRADE_FIXA = {
+    ("dia útil", "Cocotá", "Praça XV"): ["07:05", "09:25", "18:40"],
+    ("dia útil", "Praça XV", "Cocotá"): ["08:05", "17:35", "19:55"],
+}
+BARCA_FIXA = "710102046"         # CHARITAS, travada nessa linha (previsao.LINHA_FIXA)
+DURACAO_FIXA_S = 55 * 60         # travessia do edital, se não houver viagem gravada
+
 # faixa de 15 min: usada para saber se o coletor estava ligado naquela hora
 FAIXA_S = 900
 
@@ -205,7 +218,30 @@ def aprender_grade(viagens, cobertura):
                 tipo, origem, destino, minuto, len(dias), len(observados),
                 barca, vezes[barca], dict(vezes), statistics.median(duracoes),
                 previsao.quantil(duracoes, 0.2), previsao.quantil(duracoes, 0.8)))
+    grade += horarios_fixos(grade, viagens)
     return sorted(grade, key=lambda h: (TIPOS_DIA.index(h.tipo), h.minuto, h.origem))
+
+
+def horarios_fixos(aprendidos, viagens):
+    """Horario de GRADE_FIXA que não tenham um aprendido perto."""
+    fixos = []
+    for (tipo, origem, destino), horas in GRADE_FIXA.items():
+        duracoes = duracoes_de([v for v in viagens
+                                if (v.origem, v.destino) == (origem, destino)])
+        if duracoes:
+            meio, curta, longa = (statistics.median(duracoes), previsao.quantil(duracoes, 0.2),
+                                  previsao.quantil(duracoes, 0.8))
+        else:
+            meio = curta = longa = DURACAO_FIXA_S
+        for hora in horas:
+            h, m = map(int, hora.split(":"))
+            minuto = h * 60 + m
+            if any((a.tipo, a.origem, a.destino) == (tipo, origem, destino)
+                   and abs(a.minuto - minuto) <= TOLERANCIA_MIN for a in aprendidos):
+                continue
+            fixos.append(Horario(tipo, origem, destino, minuto, 0, 0, BARCA_FIXA, 0,
+                                 {BARCA_FIXA: 0}, meio, curta, longa))
+    return fixos
 
 
 def saidas_registradas(previsor, barcas, desde):
@@ -265,6 +301,7 @@ def proximas_partidas(grade, saidas, agora, ouvindo_desde=None,
             "atraso_s": atraso, "chegada": saida + h.duracao, "duracao_s": h.duracao,
             "barca": h.barca, "barca_dias": h.barca_dias,
             "dias": h.dias, "dias_observados": h.dias_observados,
+            "fixo": h.dias == 0,  # da GRADE_FIXA, não aprendido
         })
     return sorted(previstas, key=lambda p: p["horario"])
 
