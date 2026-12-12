@@ -386,9 +386,11 @@ function desenharPartidas(d) {
     const atrasada = p.atraso_s >= 180;
     const texto = caixa("",
       elemento("strong", `${p.origem} → ${p.destino}`),
-      elemento("div", `provável ${p.barca} (${p.barca_dias} de ${p.dias} dias) · chegada ${hora(p.chegada)}`, "meta"),
+      elemento("div", p.fixo ? `${p.barca} · chegada ${hora(p.chegada)}`
+                             : `provável ${p.barca} (${p.barca_dias} de ${p.dias} dias) · chegada ${hora(p.chegada)}`, "meta"),
       atrasada ? elemento("span", `${minutos(p.atraso_s)} min sem partida registrada`, "etiqueta atencao")
-               : elemento("div", `partida vista em ${p.dias} de ${p.dias_observados} dias`, "meta"));
+               : elemento("div", p.fixo ? "horário fixo da linha"
+                                        : `partida vista em ${p.dias} de ${p.dias_observados} dias`, "meta"));
     li.append(elemento("span", hora(p.horario), "grande"), texto);
     return li;
   });
