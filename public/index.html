@@ -2,158 +2,278 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Barcas Rio — AIS ao vivo</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c5cab'/%3E%3Cpath d='M6 19h20l-3 6H9zM10 13h12v5H10zM15 7h2v5h-2z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#f3ecdf" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#06131f" media="(prefers-color-scheme: dark)">
+<title>Barcas Rio — chegadas ao vivo pelo AIS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2306131f'/%3E%3Cpath d='M6 18h20l-3.5 6h-13z' fill='%23ffc24a'/%3E%3Cpath d='M11 13h10v4H11z' fill='%23ffc24a' opacity='.7'/%3E%3Cpath d='M5 27q2.75-2 5.5 0t5.5 0t5.5 0t5.5 0' fill='none' stroke='%2333c3b4' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <style>
+  /* Dia: carta náutica (papel e tinta). Noite: a baía no escuro, com os faróis acesos. */
   :root {
-    --plano:#eef3f8; --cartao:#ffffff; --texto:#0e1b29; --suave:#55636f; --linha:rgba(14,27,41,.10);
-    --barca:#2a78d6; --trilho:#e3eefb; --faixa:#9ec5f4; --outra:#7d8894; --estimada:#eb6834;
-    --bom:#0ca30c; --aviso:#fab219; --ruim:#d03b3b;
-    --sombra:0 1px 2px rgba(14,27,41,.06), 0 4px 14px rgba(14,27,41,.05);
+    --fundo:#f3ecdf; --papel:#fffaf1; --papel-2:#f8f1e4; --tinta:#0f2a3a; --suave:#5d6f79; --fio:rgba(15,42,58,.13);
+    --destaque:#0b6e79; --farol:#d9930f; --alerta:#c9472c; --bom:#2f8f4e;
+    --l-arariboia:#0b8f84; --l-charitas:#d2552f; --l-cocota:#6d4fd1; --l-paqueta:#3b8a2f; --l-outra:#5d6f79;
+    --estimada:#d2552f;
+    --sombra:0 1px 0 rgba(15,42,58,.05), 0 10px 30px -12px rgba(15,42,58,.25);
+    --mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --titulo:"Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mar-mapa:#cfe0de;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --plano:#0e141b; --cartao:#18222d; --texto:#edf2f7; --suave:#a5b2bf; --linha:rgba(255,255,255,.09);
-      --barca:#3987e5; --trilho:#213349; --faixa:#1f5a9e; --estimada:#d95926;
-      --sombra:0 1px 2px rgba(0,0,0,.35);
+      --fundo:#06131f; --papel:#0b1e2e; --papel-2:#0f2638; --tinta:#e9f2f4; --suave:#8ea6b4; --fio:rgba(233,242,244,.10);
+      --destaque:#33c3b4; --farol:#ffc24a; --alerta:#ff7a59; --bom:#6fd08c;
+      --l-arariboia:#33c3b4; --l-charitas:#ff7a59; --l-cocota:#a78bfa; --l-paqueta:#8fdc7b; --l-outra:#8ea6b4;
+      --estimada:#ff7a59;
+      --sombra:0 1px 0 rgba(255,255,255,.03) inset, 0 14px 36px -14px rgba(0,0,0,.7);
+      --mar-mapa:#081a28;
     }
-    .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.55); }
-    .leaflet-container { background:#0b1117; }
-    .leaflet-bar a, .leaflet-control-attribution, .leaflet-tooltip { background:var(--cartao) !important; color:var(--texto) !important; border-color:var(--linha) !important; }
-    .leaflet-control-attribution a { color:var(--barca); }
-    .leaflet-tooltip::before { display:none; }
   }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  html, body { margin:0; height:100%; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--plano); color:var(--texto); -webkit-text-size-adjust:100%; }
+  html, body { margin:0; height:100%; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--fundo); color:var(--tinta); -webkit-text-size-adjust:100%; }
   body { display:flex; }
-  aside { width:372px; flex:none; display:flex; flex-direction:column; min-height:0; overflow-y:auto; background:var(--plano); border-right:1px solid var(--linha); position:relative; z-index:2; }
+  button { font:inherit; color:inherit; }
+  aside { width:400px; flex:none; display:flex; flex-direction:column; min-height:0; overflow-y:auto; background:var(--fundo); border-right:1px solid var(--fio); position:relative; z-index:2; scrollbar-width:thin; }
   aside > * { flex:none; }
 
-  /* cabeçalho */
-  header { color:#fff; background:linear-gradient(140deg, #0d366b 0%, #1c5cab 60%, #2a78d6 100%); padding:16px 16px 18px; }
-  .marca { display:flex; align-items:center; gap:11px; }
-  .marca svg { width:40px; height:40px; flex:none; }
-  h1 { margin:0; font-size:19px; line-height:1.2; letter-spacing:-.01em; }
-  .marca p { margin:0; font-size:12px; opacity:.8; }
-  #conexao { display:inline-flex; align-items:center; gap:7px; margin-top:12px; padding:4px 11px 4px 9px; border-radius:999px; background:rgba(255,255,255,.16); font-size:12px; font-weight:600; }
-  #conexao::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--aviso); }
-  #conexao.conectado::before { background:#3ddc5a; animation:pulso 2s infinite; }
-  #conexao.erro::before, #conexao.offline::before { background:#ff6b6b; }
-  @keyframes pulso { 0% { box-shadow:0 0 0 0 rgba(61,220,90,.55); } 100% { box-shadow:0 0 0 8px rgba(61,220,90,0); } }
-  @media (prefers-reduced-motion: reduce) { #conexao.conectado::before { animation:none; } }
-  #detalhe, #contagem { font-size:12px; opacity:.85; margin-top:5px; }
+  /* ── cabeçalho ───────────────────────────────────────── */
+  header { position:relative; padding:22px 20px 78px; overflow:hidden; }
+  .marca { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; position:relative; }
+  h1 { margin:0; font:800 34px/0.95 var(--titulo); letter-spacing:-.035em; }
+  h1 span { color:var(--destaque); }
+  .marca p { margin:7px 0 0; font-size:12px; color:var(--suave); }
+  .ondas { position:absolute; left:0; right:0; bottom:0; height:22px; color:var(--destaque); opacity:.35; pointer-events:none; }
+  /* Paisagem da baía atrás do título: sol de dia, lua e estrelas à noite. */
+  header > :not(.paisagem):not(.ondas) { position:relative; z-index:1; }
+  .paisagem { position:absolute; left:0; right:0; bottom:10px; width:100%; height:78px; pointer-events:none; }
+  .paisagem .morro-fundo { fill:color-mix(in srgb, var(--destaque) 11%, var(--fundo)); }
+  .paisagem .morro { fill:color-mix(in srgb, var(--destaque) 22%, var(--fundo)); }
+  .paisagem .barquinha { fill:var(--tinta); opacity:.7; animation:navega 48s linear infinite; }
+  @keyframes navega { from { transform:translateX(-40px); } to { transform:translateX(420px); } }
+  .paisagem .bondinho { stroke:color-mix(in srgb, var(--tinta) 30%, transparent); stroke-width:.8; fill:none; }
+  .paisagem .astro { fill:var(--farol); opacity:.55; }
+  .paisagem .astro-halo { fill:var(--farol); opacity:.08; }
+  .paisagem .estrelas { fill:var(--tinta); opacity:0; }
+  @media (prefers-color-scheme: dark) {
+    .paisagem .astro { fill:#f4ecd6; opacity:.8; }
+    .paisagem .astro-halo { fill:#f4ecd6; opacity:.06; }
+    .paisagem .estrelas { opacity:.55; }
+    .paisagem .estrelas circle { animation:brilho 4s ease-in-out infinite; }
+    .paisagem .estrelas circle:nth-child(2n) { animation-delay:-2s; }
+  }
+  @keyframes brilho { 50% { opacity:.25; } }
+  .ondas path { animation:mar 9s linear infinite; }
+  .ondas path + path { animation-duration:14s; opacity:.6; }
+  @keyframes mar { to { transform:translateX(-120px); } }
+  #conexao { display:inline-flex; align-items:center; gap:8px; padding:5px 12px 5px 10px; border-radius:999px; border:1px solid var(--fio); background:var(--papel); font:700 11px/1 var(--mono); text-transform:uppercase; letter-spacing:.06em; white-space:nowrap; }
+  #conexao::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--farol); }
+  #conexao.conectado::before { background:var(--bom); animation:pulso 2s infinite; }
+  #conexao.erro::before, #conexao.offline::before, #conexao.sem-atualização::before { background:var(--alerta); }
+  @keyframes pulso { 0% { box-shadow:0 0 0 0 color-mix(in srgb, var(--bom) 60%, transparent); } 100% { box-shadow:0 0 0 9px transparent; } }
+  #detalhe, #contagem { position:relative; font-size:11px; color:var(--suave); margin-top:10px; font-family:var(--mono); }
   #detalhe:empty { display:none; }
+  #detalhe + #contagem { margin-top:2px; }
 
-  .cartao, li.item, .vazio { background:var(--cartao); border:1px solid var(--linha); border-radius:12px; box-shadow:var(--sombra); }
-  #aviso-antigas { margin:12px 14px 0; padding:9px 12px; border-radius:10px; border:1px solid var(--aviso); background:color-mix(in srgb, var(--aviso) 16%, var(--cartao)); font-size:12px; }
+  .cartao, li.item, .vazio { background:var(--papel); border:1px solid var(--fio); border-radius:16px; box-shadow:var(--sombra); }
+  :is(#chegadas, #tempos) li.item, .numero-caixa { transition:transform .2s ease, box-shadow .2s ease; }
+  :is(#chegadas, #tempos) li.item:hover, .numero-caixa:hover { transform:translateY(-2px); }
+  #aviso-antigas { margin:4px 16px 0; padding:10px 12px; border-radius:12px; border:1px solid var(--farol); background:color-mix(in srgb, var(--farol) 14%, var(--papel)); font-size:12px; }
   #aviso-antigas::before { content:"⚠ "; }
-  /* dados de antes de a página ser escondida, ainda sem resposta nova */
   body.desatualizado :is(#numeros, #chegadas, #partidas, #lista, .leaflet-marker-pane, .leaflet-overlay-pane) { opacity:.4; }
 
   /* chave (só no painel do computador) */
-  #form-chave { margin:12px 14px 0; padding:13px; }
-  #campo-chave { width:100%; padding:9px 11px; font:inherit; color:inherit; background:transparent; border:1px solid var(--linha); border-radius:8px; }
+  #form-chave { margin:8px 16px 0; padding:14px; }
+  #campo-chave { width:100%; padding:10px 12px; font:inherit; color:inherit; background:transparent; border:1px solid var(--fio); border-radius:10px; }
   label { cursor:pointer; }
   #form-chave label { display:block; margin:9px 0; }
-  .botao { font:inherit; padding:7px 14px; border:1px solid var(--linha); border-radius:8px; background:transparent; color:inherit; cursor:pointer; }
-  .botao.principal { background:var(--barca); border-color:var(--barca); color:#fff; font-weight:600; }
-  .link { font:inherit; font-size:12px; background:none; border:0; padding:0; margin-right:14px; color:var(--suave); text-decoration:underline; cursor:pointer; }
-  #erro-chave { color:var(--ruim); font-size:12px; margin:7px 0 0; }
+  .botao { padding:8px 14px; border:1px solid var(--fio); border-radius:10px; background:transparent; cursor:pointer; }
+  .botao.principal { background:var(--destaque); border-color:var(--destaque); color:var(--papel); font-weight:700; }
+  .link { font-size:12px; background:none; border:0; padding:0; margin-right:14px; color:var(--suave); text-decoration:underline; cursor:pointer; }
+  #erro-chave { color:var(--alerta); font-size:12px; margin:7px 0 0; }
   .suave { color:var(--suave); font-size:12px; }
 
-  /* números principais */
-  #numeros { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:12px 14px 0; }
-  .numero-caixa { padding:9px 10px; text-align:left; font:inherit; color:inherit; cursor:pointer; }
-  .numero-caixa b { display:block; font-size:22px; font-weight:650; line-height:1.15; letter-spacing:-.02em; }
-  .numero-caixa b small { font-size:12px; font-weight:500; color:var(--suave); letter-spacing:0; }
-  .numero-caixa span { display:block; font-size:11px; color:var(--suave); line-height:1.3; margin-top:2px; }
-  .numero-caixa:hover { border-color:var(--barca); }
+  /* ── estações (filtro) ───────────────────────────────── */
+  #estacoes-filtro { display:flex; gap:6px; padding:4px 16px 2px; overflow-x:auto; scrollbar-width:none; }
+  #estacoes-filtro::-webkit-scrollbar { display:none; }
+  .chip { flex:none; display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:999px; border:1px solid var(--fio); background:var(--papel); font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .chip i { width:8px; height:8px; border-radius:50%; background:var(--cor, var(--suave)); }
+  .chip[aria-pressed="true"] { background:var(--tinta); color:var(--fundo); border-color:var(--tinta); }
+  .chip[aria-pressed="true"] i { box-shadow:0 0 0 2px var(--tinta), 0 0 0 3px var(--cor, var(--suave)); }
 
-  section { padding:16px 14px 0; }
-  .titulo { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 2px 8px; }
-  h2 { font-size:13px; font-weight:700; margin:0; }
-  .titulo label { font-size:12px; color:var(--suave); }
-  .titulo input { vertical-align:-2px; accent-color:var(--barca); }
-  ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
-  li.item { padding:10px 12px; }
-  li.vazio { padding:11px 12px; color:var(--suave); font-size:12px; box-shadow:none; background:transparent; border-style:dashed; }
+  /* ── números ─────────────────────────────────────────── */
+  #numeros { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:14px 16px 0; }
+  .numero-caixa { position:relative; overflow:hidden; padding:12px 12px 11px; text-align:left; cursor:pointer; border-radius:14px; }
+  .numero-caixa::before { content:""; position:absolute; left:12px; right:12px; top:0; height:3px; border-radius:0 0 3px 3px; background:var(--destaque); }
+  .numero-caixa:nth-child(2)::before { background:var(--bom); }
+  .numero-caixa:nth-child(3)::before { background:var(--farol); }
+  .numero-caixa b { display:block; font:800 24px/1.05 var(--titulo); letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+  .numero-caixa b small { font:500 12px var(--mono); color:var(--suave); letter-spacing:0; }
+  .numero-caixa span { display:block; font-size:11px; color:var(--suave); line-height:1.25; margin-top:3px; }
+  .numero-caixa:hover { border-color:var(--destaque); }
+
+  section { padding:22px 16px 0; }
+  .titulo { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 2px 10px; }
+  h2 { margin:0; font:700 11px/1 var(--mono); text-transform:uppercase; letter-spacing:.14em; color:var(--suave); }
+  h2::before { content:"◆ "; color:var(--farol); }
+  .titulo label, .titulo small { font-size:12px; color:var(--suave); }
+  .titulo input { vertical-align:-2px; accent-color:var(--destaque); }
+  ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+  li.vazio { display:flex; align-items:center; gap:12px; padding:14px; color:var(--suave); font-size:12px; box-shadow:none; background:transparent; border-style:dashed; }
+  li.vazio::before { content:""; flex:none; width:34px; height:24px; opacity:.6; background:var(--suave);
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 24'%3E%3Cpath d='M15 3h2v4h-2zM9 8h14v5H9zM3 14h28l-4 6H7z'/%3E%3Cpath d='M1 23q4-3 8 0t8 0t8 0t8 0' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 24'%3E%3Cpath d='M15 3h2v4h-2zM9 8h14v5H9zM3 14h28l-4 6H7z'/%3E%3Cpath d='M1 23q4-3 8 0t8 0t8 0t8 0' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center / contain no-repeat; }
   .linha { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .linha > :first-child { min-width:0; }
-  .grande { font-size:20px; font-weight:650; line-height:1.2; letter-spacing:-.01em; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .etiqueta { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--trilho); font-size:11px; font-weight:600; white-space:nowrap; }
-  .etiqueta.atencao { background:color-mix(in srgb, var(--aviso) 30%, var(--cartao)); }
   .meta { color:var(--suave); font-size:12px; }
+  .etiqueta { display:inline-block; padding:2px 9px; border-radius:999px; background:var(--papel-2); border:1px solid var(--fio); font:700 11px/1.5 var(--mono); white-space:nowrap; }
+  .etiqueta.atencao { background:color-mix(in srgb, var(--farol) 22%, var(--papel)); border-color:color-mix(in srgb, var(--farol) 50%, transparent); }
 
-  /* chegadas */
-  #chegadas li.item { border-left:4px solid var(--barca); }
-  #chegadas li.fraca { border-left-style:dashed; }
+  /* ── chegadas: cada barca é uma travessia em andamento ── */
+  #chegadas li.item { --cor:var(--destaque); position:relative; padding:14px 14px 12px; overflow:hidden; }
+  #chegadas li.item::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--cor); }
+  #chegadas li.fraca::before { background:repeating-linear-gradient(var(--cor) 0 6px, transparent 6px 10px); }
+  .destino { font:800 22px/1.05 var(--titulo); letter-spacing:-.025em; }
+  .destino small { display:block; font:500 12px/1.4 system-ui, sans-serif; color:var(--suave); letter-spacing:0; margin-top:3px; }
+  .relogio { text-align:right; flex:none; }
+  .relogio b { display:block; font:700 26px/1 var(--mono); letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .relogio .etiqueta { margin-top:6px; }
+  #chegadas li.item:first-child { background:linear-gradient(135deg, color-mix(in srgb, var(--cor) 13%, var(--papel)) 0%, var(--papel) 60%); border-color:color-mix(in srgb, var(--cor) 35%, var(--fio)); }
+  #chegadas li.item:first-child::after { content:"PRÓXIMA"; position:absolute; right:14px; top:-1px; padding:3px 8px 2px; border-radius:0 0 7px 7px; background:var(--cor); color:var(--papel); font:700 9px/1.2 var(--mono); letter-spacing:.14em; }
+  #chegadas li.item:first-child .linha:first-child { margin-top:8px; }
+  #chegadas li.item:first-child .destino { font-size:28px; }
+  #chegadas li.item:first-child .relogio b { font-size:34px; color:var(--cor); }
+  .travessia { position:relative; height:26px; margin:12px 4px 6px; }
+  .travessia::before { content:""; position:absolute; left:0; right:0; top:12px; border-top:2px dashed color-mix(in srgb, var(--cor) 45%, transparent); }
+  .travessia .feito { position:absolute; left:0; top:11px; height:4px; border-radius:2px; background:var(--cor); }
+  .travessia .ponta { position:absolute; top:7px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--papel); border:3px solid var(--cor); }
+  .travessia .ponta.fim { left:100%; }
+  .travessia .barquinho { position:absolute; top:-6px; width:30px; height:22px; margin-left:-15px; color:var(--cor); transition:left 1s ease; filter:drop-shadow(0 2px 2px rgba(0,0,0,.2)); }
+  .travessia-nomes { display:flex; justify-content:space-between; font:500 10px var(--mono); color:var(--suave); text-transform:uppercase; letter-spacing:.06em; margin:0 0 6px; }
   #chegadas .meta:empty { display:none; }
+  #chegadas .meta + .meta { margin-top:2px; }
 
-  /* partidas */
-  #partidas li.item { display:grid; grid-template-columns:auto 1fr; gap:0 12px; align-items:center; }
-  #partidas .grande { color:var(--barca); }
+  /* ── partidas: quadro de embarque ───────────────────── */
+  #partidas { gap:0; background:var(--papel); border:1px solid var(--fio); border-radius:16px; box-shadow:var(--sombra); overflow:hidden; }
+  #partidas li.item { --cor:var(--destaque); display:grid; grid-template-columns:64px 1fr; gap:0 12px; align-items:center; padding:11px 14px; border:0; border-radius:0; box-shadow:none; background:none; }
+  #partidas li.item + li.item { border-top:1px solid var(--fio); }
+  #partidas li.vazio { border:0; border-radius:0; }
+  .placa-hora { font:700 18px/1 var(--mono); padding:8px 0; text-align:center; border-radius:8px; color:var(--farol); letter-spacing:-.01em; position:relative;
+    background:linear-gradient(#0f2a3a 0 50%, #0b2230 50% 100%); box-shadow:inset 0 -1px 0 rgba(255,255,255,.05), 0 2px 4px rgba(0,0,0,.2); }
+  @media (prefers-color-scheme: dark) { .placa-hora { background:linear-gradient(#173248 0 50%, #11283a 50% 100%); } }
+  .placa-hora::after { content:""; position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(0,0,0,.45); }
+  #partidas strong { display:flex; align-items:center; gap:7px; }
+  #partidas strong::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--cor); flex:none; }
 
-  /* tempo de viagem */
-  .escala { position:relative; height:10px; margin:7px 0 6px; border-radius:5px; background:var(--trilho); }
-  .escala i { position:absolute; top:0; bottom:0; border-radius:5px; background:var(--faixa); min-width:4px; }
-  .escala b { position:absolute; top:-2px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:var(--barca); border:2px solid var(--cartao); }
+  /* ── tempo de viagem ────────────────────────────────── */
+  #tempos li.item { --cor:var(--destaque); padding:12px 14px; }
+  .grande { font:700 18px/1.2 var(--mono); letter-spacing:-.02em; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  #tempos strong { display:flex; align-items:center; gap:7px; }
+  #tempos strong::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--cor); flex:none; }
+  .escala { position:relative; height:8px; margin:9px 0 7px; border-radius:4px; background:var(--papel-2); border:1px solid var(--fio); }
+  .escala i { position:absolute; top:-1px; bottom:-1px; border-radius:4px; background:color-mix(in srgb, var(--cor) 45%, transparent); min-width:4px; }
+  .escala b { position:absolute; top:-4px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:var(--cor); border:3px solid var(--papel); }
   .nota { margin:8px 2px 0; font-size:11px; color:var(--suave); }
 
-  /* embarcações */
+  /* ── embarcações ────────────────────────────────────── */
   #lista { gap:6px; }
-  #lista button { display:grid; grid-template-columns:auto 1fr; gap:0 10px; width:100%; text-align:left; font:inherit; color:inherit; padding:9px 12px; cursor:pointer; }
-  #lista button:hover:enabled { border-color:var(--barca); }
-  #lista button:disabled { cursor:default; opacity:.55; box-shadow:none; }
-  .sinal { grid-row:span 3; width:10px; height:10px; margin-top:5px; border-radius:50%; border:2px solid var(--outra); }
-  .sinal.vivo { border-color:var(--barca); background:var(--barca); }
+  #lista button { display:grid; grid-template-columns:auto 1fr; gap:0 10px; width:100%; text-align:left; padding:10px 12px; cursor:pointer; border-radius:12px; box-shadow:none; }
+  #lista button:hover:enabled { border-color:var(--destaque); }
+  #lista button:disabled { cursor:default; opacity:.5; }
+  .sinal { grid-row:span 3; width:10px; height:10px; margin-top:5px; border-radius:50%; border:2px solid var(--suave); }
+  .sinal.vivo { border-color:var(--bom); background:var(--bom); box-shadow:0 0 0 3px color-mix(in srgb, var(--bom) 25%, transparent); }
   .estimada { font-size:12px; margin-top:2px; }
   .estimada::before { content:"◇ "; color:var(--estimada); font-weight:700; }
 
-  /* acerto */
-  #acerto { padding:12px; }
-  #acerto .numero { font-size:34px; font-weight:700; line-height:1.05; letter-spacing:-.02em; }
-  .medidor { height:8px; margin:8px 0; border-radius:4px; background:var(--trilho); overflow:hidden; }
-  .medidor i { display:block; height:100%; border-radius:0 4px 4px 0; background:var(--barca); }
-  dl { display:grid; grid-template-columns:1fr auto; gap:5px 10px; margin:10px 0 8px; padding-top:10px; border-top:1px solid var(--linha); font-size:12px; }
+  /* ── acerto ─────────────────────────────────────────── */
+  #acerto { padding:14px; }
+  .placar { display:flex; align-items:center; gap:14px; }
+  .anel { width:86px; height:86px; flex:none; transform:rotate(-90deg); }
+  .anel circle { fill:none; stroke-width:9; }
+  .anel .trilho { stroke:var(--papel-2); }
+  .anel .valor { stroke:var(--destaque); stroke-linecap:round; transition:stroke-dasharray .8s ease; }
+  #acerto .numero { font:800 36px/1 var(--titulo); letter-spacing:-.03em; }
+  dl { display:grid; grid-template-columns:1fr auto; gap:6px 10px; margin:12px 0 8px; padding-top:12px; border-top:1px dashed var(--fio); font-size:12px; }
   dt { color:var(--suave); }
-  dd { margin:0; text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
+  dd { margin:0; text-align:right; font:700 12px var(--mono); font-variant-numeric:tabular-nums; }
   #acerto > div + div { margin-top:4px; }
 
-  footer { padding:16px 16px 22px; font-size:11px; color:var(--suave); }
+  footer { padding:22px 20px 26px; font-size:11px; color:var(--suave); }
   footer > * + * { margin-top:8px; }
 
-  /* mapa */
+  /* ── mapa ───────────────────────────────────────────── */
   main { flex:1; min-width:0; min-height:0; position:relative; z-index:0; }
-  #mapa { height:100%; }
-  .barco svg { display:block; overflow:visible; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
-  .velho { opacity:.6; filter:grayscale(.7); }
-  .leaflet-tooltip { border-radius:10px; padding:7px 10px; box-shadow:0 4px 16px rgba(0,0,0,.18); }
-  .leaflet-tooltip.nome-estacao { padding:1px 7px; border-radius:999px; font-size:11px; font-weight:600; box-shadow:0 1px 4px rgba(0,0,0,.18); }
-  .leaflet-tooltip.nome-estacao::before { display:none; }
-  #legenda { position:absolute; right:10px; top:10px; z-index:1000; max-width:240px; padding:8px 11px; font-size:11px; }
+  #mapa { height:100%; background:var(--mar-mapa); }
+  main::after { content:""; position:absolute; inset:0; z-index:500; pointer-events:none;
+    background:radial-gradient(ellipse at 55% 50%, transparent 55%, color-mix(in srgb, var(--fundo) 55%, transparent) 100%),
+               linear-gradient(90deg, color-mix(in srgb, var(--fundo) 70%, transparent), transparent 40px); }
+  /* Os mesmos azulejos do OpenStreetMap, tingidos como carta náutica. */
+  .leaflet-tile-pane { filter:grayscale(1) sepia(.35) hue-rotate(140deg) saturate(.9) contrast(1.05) brightness(1.03); }
+  @media (prefers-color-scheme: dark) {
+    .leaflet-tile-pane { filter:invert(1) grayscale(1) contrast(1.25) brightness(.75) sepia(.55) hue-rotate(165deg) saturate(1.9); }
+  }
+  .leaflet-container { font:inherit; }
+  .leaflet-bar { border:1px solid var(--fio) !important; border-radius:12px !important; overflow:hidden; box-shadow:var(--sombra) !important; }
+  .leaflet-bar a { background:color-mix(in srgb, var(--papel) 82%, transparent) !important; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:var(--tinta) !important; border-color:var(--fio) !important; }
+  .leaflet-control-attribution { background:color-mix(in srgb, var(--papel) 80%, transparent) !important; color:var(--suave) !important; }
+  .leaflet-control-attribution a { color:var(--destaque); }
+  .leaflet-tooltip { background:var(--papel); color:var(--tinta); border:1px solid var(--fio); border-radius:12px; padding:8px 11px; box-shadow:var(--sombra); }
+  .leaflet-tooltip::before { display:none; }
+  .leaflet-tooltip strong { font-family:var(--titulo); }
+
+  .rota-brilho { filter:blur(3px); }
+  .rota-fluxo { stroke-dasharray:1 11; stroke-linecap:round; animation:fluxo 1.4s linear infinite; }
+  @keyframes fluxo { to { stroke-dashoffset:-12; } }
+
+  .estacao { position:relative; }
+  .estacao i { position:absolute; left:50%; top:50%; width:14px; height:14px; margin:-7px; border-radius:50%; background:var(--papel); border:3px solid var(--tinta); }
+  .estacao i::after { content:""; position:absolute; inset:-9px; border-radius:50%; border:2px solid var(--farol); opacity:0; animation:farol 3.2s ease-out infinite; animation-delay:var(--atraso, 0s); }
+  @keyframes farol { 0% { transform:scale(.4); opacity:.9; } 100% { transform:scale(1.8); opacity:0; } }
+  .estacao span { position:absolute; left:50%; top:13px; transform:translateX(-50%); padding:2px 8px; border-radius:6px; background:var(--tinta); color:var(--fundo); font:700 10px/1.5 var(--mono); text-transform:uppercase; letter-spacing:.08em; white-space:nowrap; cursor:pointer; }
+  .estacao.ativa span { background:var(--farol); color:#1b1300; }
+
+  .barco { overflow:visible; }
+  .barco .casco { position:absolute; inset:0; filter:drop-shadow(0 3px 3px rgba(0,0,0,.35)); }
+  .barco .casco svg { display:block; overflow:visible; }
+  .barco .placa { position:absolute; left:calc(100% - 4px); bottom:calc(100% - 2px); padding:3px 8px 3px 7px; border-radius:7px; background:var(--papel); color:var(--tinta); border:1px solid var(--fio); border-left:3px solid var(--cor); box-shadow:var(--sombra); font:700 10px/1.3 var(--mono); white-space:nowrap; letter-spacing:.02em; }
+  .barco .placa em { font-style:normal; color:var(--suave); font-weight:500; }
+  .barco.navegando .casco::before { content:""; position:absolute; inset:-6px; border-radius:50%; background:radial-gradient(color-mix(in srgb, var(--cor) 45%, transparent), transparent 70%); }
+  .barco.sem-placa .placa { display:none; }
+  .velho { opacity:.55; filter:grayscale(.8); }
+
+  #legenda { position:absolute; right:12px; top:12px; z-index:1000; max-width:250px; padding:10px 12px; font-size:11px; border-radius:14px;
+    background:color-mix(in srgb, var(--papel) 78%, transparent); -webkit-backdrop-filter:blur(10px) saturate(1.3); backdrop-filter:blur(10px) saturate(1.3); }
   #legenda div { display:flex; align-items:center; gap:8px; }
-  #legenda div + div { margin-top:4px; }
+  #legenda div + div { margin-top:5px; }
   #legenda svg { flex:none; width:18px; height:14px; }
+  #legenda i { width:18px; height:4px; border-radius:2px; background:var(--cor); flex:none; }
+  #legenda hr { border:0; border-top:1px dashed var(--fio); margin:7px 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ondas path, .paisagem *, .rota-fluxo, .estacao i::after, #conexao.conectado::before { animation:none !important; }
+    .travessia .barquinho, .anel .valor { transition:none; }
+  }
 
   @media (max-width:700px) {
     body { flex-direction:column-reverse; }
-    aside { width:100%; height:56%; border-right:0; border-radius:18px 18px 0 0; margin-top:-16px; box-shadow:0 -4px 18px rgba(0,0,0,.18); }
-    header { display:grid; grid-template-columns:1fr auto; align-items:center; gap:0 10px; padding:12px 16px; }
-    header > #detalhe, header > #contagem { grid-column:1 / -1; }
-    .marca svg { width:32px; height:32px; }
+    aside { width:100%; height:58%; border-right:0; border-radius:22px 22px 0 0; margin-top:-20px; box-shadow:0 -10px 30px rgba(0,0,0,.22); }
+    aside::before { content:""; display:block; width:40px; height:5px; border-radius:3px; background:var(--fio); margin:8px auto 0; flex:none; }
+    header { padding:8px 16px 12px; }
+    h1 { font-size:26px; }
     .marca p { display:none; }
-    .marca h1 { font-size:17px; }
-    #conexao { margin-top:0; }
-    #legenda { top:8px; right:8px; max-width:170px; padding:5px 9px; border-radius:10px; font-size:10px; }
+    .ondas, .paisagem { display:none; }
+    #legenda { top:10px; right:10px; max-width:180px; padding:6px 9px; font-size:10px; }
     #legenda .fixa { display:none; }
     #legenda:not(.tem-estimada) { display:none; }
+    .barco .placa { display:none; }
   }
 </style>
 </head>
@@ -161,20 +281,27 @@
 <aside>
   <header>
     <div class="marca">
-      <svg viewBox="0 0 40 40" aria-hidden="true">
-        <rect width="40" height="40" rx="11" fill="#fff" fill-opacity=".16"/>
-        <path d="M19 8h2v5h-2zM13 14h14v7H13zM8 22h24l-4 7H12z" fill="#fff"/>
-        <path d="M15.5 16.5h3v2.5h-3zM21.500 16.500h3v2.500h-3z" fill="#1c5cab"/>
-        <path d="M8 33q3-2.500 6 0t6 0t6 0t6 0" fill="none" stroke="#9ec5f4" stroke-width="2" stroke-linecap="round"/>
-      </svg>
       <div>
-        <h1>Barcas Rio</h1>
-        <p>posições ao vivo pelo sinal AIS</p>
+        <h1>barcas<span>.</span>rio</h1>
+        <p>chegadas e partidas ao vivo, pelo rádio AIS das barcas</p>
       </div>
+      <div id="conexao">carregando…</div>
     </div>
-    <div id="conexao">carregando…</div>
     <div id="detalhe"></div>
     <div id="contagem"></div>
+    <svg class="paisagem" viewBox="0 0 400 80" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <g class="estrelas"><circle cx="40" cy="14" r="1"/><circle cx="92" cy="30" r=".8"/><circle cx="150" cy="10" r="1.1"/><circle cx="214" cy="24" r=".8"/><circle cx="262" cy="8" r="1"/><circle cx="330" cy="20" r=".9"/><circle cx="372" cy="36" r=".7"/></g>
+      <circle class="astro" cx="222" cy="30" r="12"/>
+      <circle class="astro-halo" cx="222" cy="30" r="22"/>
+      <path class="morro-fundo" d="M0 80 L0 64 Q30 54 52 58 Q70 34 84 30 L86 24 L88 30 Q104 36 118 54 Q150 48 176 60 Q206 54 236 64 Q300 60 400 66 L400 80 Z"/>
+      <path class="morro" d="M196 80 L196 72 Q226 62 246 66 Q258 34 278 30 Q296 32 300 58 Q306 52 318 54 Q330 24 352 22 Q372 22 378 46 Q386 62 400 64 L400 80 Z"/>
+      <path class="bondinho" d="M300 40 L340 26" />
+      <path class="barquinha" d="M0 74 h18 l-3 4 h-12 z M5 70 h9 v4 h-9 z M9 67 h1.5 v3 h-1.5 z"/>
+    </svg>
+    <svg class="ondas" viewBox="0 0 520 22" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 12 q15-8 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M0 17 q20-6 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" fill="none" stroke="currentColor" stroke-width="1"/>
+    </svg>
   </header>
   <div id="aviso-antigas" role="status" hidden></div>
   <form id="form-chave" class="cartao" hidden>
@@ -187,18 +314,20 @@
     <div class="suave">Fica no seu computador e é enviada só ao AISStream.</div>
   </form>
 
+  <div id="estacoes-filtro" role="group" aria-label="Filtrar por estação"></div>
+
   <div id="numeros">
     <button type="button" class="cartao numero-caixa" data-ir="secao-acerto"><b id="n-acerto">—</b><span>de acerto nas chegadas</span></button>
-    <button type="button" class="cartao numero-caixa" data-ir="secao-barcas"><b id="n-barcas">—</b><span>barcas com sinal recente</span></button>
+    <button type="button" class="cartao numero-caixa" data-ir="secao-barcas"><b id="n-barcas">—</b><span>barcas com sinal agora</span></button>
     <button type="button" class="cartao numero-caixa" data-ir="secao-tempos"><b id="n-viagens">—</b><span>travessias registradas</span></button>
   </div>
 
   <section>
-    <div class="titulo"><h2>Próximas chegadas</h2></div>
+    <div class="titulo"><h2>Chegando</h2><small id="filtro-chegadas"></small></div>
     <ul id="chegadas"></ul>
   </section>
   <section>
-    <div class="titulo"><h2>Próximas partidas</h2></div>
+    <div class="titulo"><h2>Próximas partidas</h2><small id="filtro-partidas"></small></div>
     <ul id="partidas"></ul>
   </section>
   <section id="secao-tempos">
@@ -208,7 +337,7 @@
       Quando o sinal falha perto da estação, o horário é calculado pela velocidade. Ponto: tempo típico; faixa: a maioria das viagens.</p>
   </section>
   <section id="secao-barcas">
-    <div class="titulo"><h2>Embarcações</h2>
+    <div class="titulo"><h2>Frota</h2>
       <label id="rotulo-outras"><input type="checkbox" id="outras" checked> mostrar outras</label></div>
     <ul id="lista"></ul>
   </section>
@@ -231,9 +360,12 @@
 <main>
   <div id="mapa"></div>
   <div id="legenda" class="cartao">
-    <div class="fixa"><svg viewBox="0 0 18 14"><path d="M9 0 L15 14 L9 11 L3 14 Z" fill="var(--barca)"/></svg>barca</div>
-    <div class="fixa"><svg viewBox="0 0 18 14"><path d="M0 7H18" stroke="#5b6b7c" stroke-width="2" stroke-dasharray="4 3"/></svg>rota aprendida</div>
-    <div class="fixa"><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="5.500" fill="#fff" stroke="#0d366b" stroke-width="2.500"/></svg>estação</div>
+    <div class="fixa" style="--cor:var(--l-arariboia)"><i></i>Arariboia</div>
+    <div class="fixa" style="--cor:var(--l-charitas)"><i></i>Charitas</div>
+    <div class="fixa" style="--cor:var(--l-cocota)"><i></i>Cocotá</div>
+    <div class="fixa" style="--cor:var(--l-paqueta)"><i></i>Paquetá</div>
+    <hr class="fixa">
+    <div class="fixa"><svg viewBox="0 0 18 14"><path d="M9 0 L15 13 L9 10.5 L3 13 Z" fill="var(--tinta)"/></svg>barca (aponta o rumo)</div>
     <div id="legenda-estimada" hidden><svg viewBox="0 0 18 14"><path d="M0 7H18" stroke="var(--estimada)" stroke-width="7" opacity=".3"/><path d="M0 7H18" stroke="var(--estimada)" stroke-width="2" stroke-dasharray="3 3"/></svg><span>posição <b>estimada</b> de barca sem sinal</span></div>
   </div>
 </main>
@@ -250,6 +382,45 @@ L.control.zoom({ position: "topleft" }).addTo(mapa);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19, attribution: "© OpenStreetMap"
 }).addTo(mapa);
+
+// Cada linha tem a sua cor, no mapa e nos cartões (como num mapa de metrô).
+const LINHAS = { "Arariboia": "--l-arariboia", "Charitas": "--l-charitas", "Cocotá": "--l-cocota", "Paquetá": "--l-paqueta" };
+const varDaLinha = (origem, destino) => LINHAS[origem === "Praça XV" ? destino : origem] || LINHAS[destino] || "--l-outra";
+const corCss = (origem, destino) => `var(${varDaLinha(origem, destino)})`;
+const corReal = (origem, destino) => getComputedStyle(document.documentElement).getPropertyValue(varDaLinha(origem, destino)).trim() || "#0b6e79";
+const escuro = matchMedia("(prefers-color-scheme: dark)");
+escuro.addEventListener("change", () => { rotasDesenhadas = ""; camadaEstacoes.clearLayers(); ultimo && desenhar(ultimo); });
+
+// Filtro "onde você está": guarda a estação escolhida neste aparelho.
+let estacaoEscolhida = null;
+try { estacaoEscolhida = localStorage.getItem("barcas:estacao"); } catch (_) {}
+function escolherEstacao(nome) {
+  estacaoEscolhida = nome === estacaoEscolhida ? null : nome;
+  try { estacaoEscolhida ? localStorage.setItem("barcas:estacao", estacaoEscolhida) : localStorage.removeItem("barcas:estacao"); } catch (_) {}
+  camadaEstacoes.clearLayers();
+  ultimo && desenhar(ultimo);
+}
+function desenharFiltro(estacoes) {
+  if (estacaoEscolhida && !estacoes.some(s => s.nome === estacaoEscolhida)) estacaoEscolhida = null;
+  const chips = [{ nome: null, rotulo: "Todas" }, ...estacoes.map(s => ({ nome: s.nome, rotulo: s.nome }))].map(s => {
+    const b = elemento("button", "", "chip");
+    b.type = "button";
+    if (s.nome && s.nome !== "Praça XV") b.style.setProperty("--cor", `var(${LINHAS[s.nome] || "--l-outra"})`);
+    else if (s.nome) b.style.setProperty("--cor", "var(--farol)");
+    b.setAttribute("aria-pressed", String(s.nome === estacaoEscolhida));
+    b.dataset.estacao = s.nome ?? "";
+    b.append(elemento("i", ""), s.rotulo);
+    return b;
+  });
+  $("estacoes-filtro").replaceChildren(...chips);
+  $("filtro-chegadas").textContent = estacaoEscolhida ? `de/para ${estacaoEscolhida}` : "";
+  $("filtro-partidas").textContent = estacaoEscolhida ? `saindo de ${estacaoEscolhida}` : "";
+}
+$("estacoes-filtro").addEventListener("click", ev => {
+  const b = ev.target.closest(".chip");
+  if (b) escolherEstacao(b.dataset.estacao || estacaoEscolhida);
+});
+const passaNoFiltro = (...nomes) => !estacaoEscolhida || nomes.includes(estacaoEscolhida);
 
 const camadaRotas = L.layerGroup().addTo(mapa);
 let rotasDesenhadas = "", temposDesenhados = null;
@@ -331,10 +502,14 @@ function desenharAcerto(d) {
     linhas.push(elemento("div", a.pendentes ? "Calculando…"
       : "Ainda sem medida: aparece depois da primeira travessia completa registrada.", "suave"));
   } else {
-    const medidor = caixa("medidor", document.createElement("i"));
-    medidor.firstChild.style.width = `${Math.max(0, Math.min(100, g.acerto_pct))}%`;
-    linhas.push(elemento("div", `${num(g.acerto_pct)}%`, "numero"), medidor,
-      elemento("div", `das previsões de chegada acertaram o destino e erraram até ${a.tolerancia_min} min`, "suave"));
+    // Anel: a volta inteira é 100%.
+    const volta = 2 * Math.PI * 38, pct = Math.max(0, Math.min(100, g.acerto_pct));
+    const anel = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    anel.setAttribute("viewBox", "0 0 86 86");
+    anel.setAttribute("class", "anel");
+    anel.innerHTML = `<circle class="trilho" cx="43" cy="43" r="38"/><circle class="valor" cx="43" cy="43" r="38" stroke-dasharray="${(volta * pct / 100).toFixed(1)} ${volta.toFixed(1)}"/>`;
+    linhas.push(caixa("placar", anel, caixa("", elemento("div", `${num(g.acerto_pct)}%`, "numero"),
+      elemento("div", `das previsões de chegada acertaram o destino e erraram até ${a.tolerancia_min} min`, "suave"))));
     const lista = document.createElement("dl");
     const par = (nome, valor) => lista.append(elemento("dt", nome), elemento("dd", valor));
     if (g.erro_min != null) par("Erro médio", `${num(g.erro_min, 1)} min`);
@@ -362,39 +537,68 @@ function acertoDaRota(d, r) {
   return x ? `nesta rota: ${num(x.acerto_pct)}% de acerto em ${quantas(x.viagens, "viagem", "viagens")}` : "";
 }
 
+// Quanto da travessia já foi feito: tempo típico da rota contra o que falta.
+function progressoDaViagem(d, r) {
+  const rota = d.rotas.find(x => x.origem === r.origem && x.destino === r.destino);
+  if (!rota?.duracao_s) return null;
+  return Math.max(0.03, Math.min(0.97, 1 - (r.chegada - d.agora) / rota.duracao_s));
+}
+
+const BARQUINHO = `<svg viewBox="0 0 30 22" aria-hidden="true"><path d="M14 2h2v4h-2z" fill="currentColor"/><path d="M8 7h14v6H8z" fill="currentColor" opacity=".75"/><path d="M2 13h26l-4 7H6z" fill="currentColor"/><path d="M11 9h2.5v2H11zM16.5 9H19v2h-2.5z" fill="var(--papel)"/></svg>`;
+
+function travessia(r, progresso) {
+  const pct = `${(100 * progresso).toFixed(1)}%`;
+  const faixa = caixa("travessia", elemento("i", "", "feito"), elemento("i", "", "ponta"), elemento("i", "", "ponta fim"));
+  faixa.firstChild.style.width = pct;
+  const barco = elemento("span", "", "barquinho");
+  barco.innerHTML = BARQUINHO;  // fixo, sem dados de fora
+  barco.style.left = pct;
+  faixa.append(barco);
+  const frag = document.createDocumentFragment();
+  frag.append(faixa, caixa("travessia-nomes", elemento("span", r.origem || ""), elemento("span", r.destino)));
+  return frag;
+}
+
 function desenharChegadas(d) {
   const itens = d.embarcacoes.filter(emCurso)
+    .filter(e => passaNoFiltro(e.previsao.origem, e.previsao.destino))
     .sort((a, b) => a.previsao.chegada - b.previsao.chegada)
     .map(e => {
       const r = e.previsao, quando = falta(r.chegada, d.agora);
       const li = elemento("li", "", "item" + (r.confianca === "baixa" || r.metodo !== "histórico" ? " fraca" : ""));
-      li.append(
-        caixa("linha", elemento("strong", r.destino), elemento("span", hora(r.chegada), "grande")),
-        caixa("linha", elemento("span", rotulo(e) + (r.origem ? ` · saiu de ${r.origem}` : ""), "meta"),
-          elemento("span", quando, "etiqueta" + (quando.startsWith("passou") ? " atencao" : ""))),
-        elemento("div", base_da_previsao(r), "meta"),
-        elemento("div", acertoDaRota(d, r), "meta"));
+      li.style.setProperty("--cor", corCss(r.origem, r.destino));
+      const destino = elemento("div", r.destino, "destino");
+      destino.append(elemento("small", rotulo(e) + (r.origem ? ` · saiu de ${r.origem}` : "")));
+      const relogio = caixa("relogio", elemento("b", hora(r.chegada)),
+        elemento("span", quando, "etiqueta" + (quando.startsWith("passou") ? " atencao" : "")));
+      li.append(caixa("linha", destino, relogio));
+      const progresso = progressoDaViagem(d, r);
+      if (progresso != null) li.append(travessia(r, progresso));
+      li.append(elemento("div", base_da_previsao(r), "meta"), elemento("div", acertoDaRota(d, r), "meta"));
       return li;
     });
-  if (!itens.length) itens.push(elemento("li", "Nenhuma barca em movimento com previsão.", "vazio"));
+  if (!itens.length) itens.push(elemento("li", estacaoEscolhida
+    ? `Nenhuma barca a caminho de ou saindo de ${estacaoEscolhida} agora.`
+    : "Nenhuma barca em movimento com previsão.", "vazio"));
   $("chegadas").replaceChildren(...itens);
 }
 
 function desenharPartidas(d) {
-  const itens = d.partidas.map(p => {
+  const itens = d.partidas.filter(p => passaNoFiltro(p.origem)).map(p => {
     const li = elemento("li", "", "item");
+    li.style.setProperty("--cor", corCss(p.origem, p.destino));
     const atrasada = p.atraso_s >= 180;
     const texto = caixa("",
       elemento("strong", `${p.origem} → ${p.destino}`),
       elemento("div", `provável ${p.barca} (${p.barca_dias} de ${p.dias} dias) · chegada ${hora(p.chegada)}`, "meta"),
       atrasada ? elemento("span", `${minutos(p.atraso_s)} min sem partida registrada`, "etiqueta atencao")
                : elemento("div", `partida vista em ${p.dias} de ${p.dias_observados} dias`, "meta"));
-    li.append(elemento("span", hora(p.horario), "grande"), texto);
+    li.append(elemento("span", hora(p.horario), "placa-hora"), texto);
     return li;
   });
   if (!itens.length) {
     itens.push(elemento("li", d.horarios_aprendidos
-      ? "Nenhuma partida prevista nas próximas 2 horas."
+      ? `Nenhuma partida prevista${estacaoEscolhida ? ` de ${estacaoEscolhida}` : ""} nas próximas 2 horas.`
       : "Ainda aprendendo: cada horário precisa ser visto em 3 dias.", "vazio"));
   }
   $("partidas").replaceChildren(...itens);
@@ -409,6 +613,7 @@ function desenharTempos(rotas) {
   const posicao = s => `${Math.max(0, Math.min(100, 100 * s / teto))}%`;
   const itens = [...rotas].sort((a, b) => b.viagens - a.viagens).map(r => {
     const li = elemento("li", "", "item");
+    li.style.setProperty("--cor", corCss(r.origem, r.destino));
     li.append(caixa("linha", elemento("strong", `${r.origem} → ${r.destino}`),
                     elemento("span", `${minutos(r.duracao_s)} min`, "grande")));
     const detalhes = [quantas(r.viagens, "travessia", "travessias")];
@@ -438,21 +643,31 @@ function desenharRotas(rotas) {
   camadaRotas.clearLayers();
   for (const r of rotas) {
     if (r.tracado.length < 2) continue;  // tempo conhecido, traçado ainda não
-    L.polyline(r.tracado, { color: "#5b6b7c", weight: 2, opacity: .75, dashArray: "6 6" })
+    const cor = corReal(r.origem, r.destino);
+    L.polyline(r.tracado, { color: cor, weight: 9, opacity: .16, className: "rota-brilho", interactive: false }).addTo(camadaRotas);
+    L.polyline(r.tracado, { color: cor, weight: 2.5, opacity: .55 }).addTo(camadaRotas);
+    // Pontinhos andando no sentido da viagem.
+    L.polyline(r.tracado, { color: cor, weight: 4, opacity: .95, className: "rota-fluxo" })
       .bindTooltip(elemento("span", `${r.origem} → ${r.destino}: ${minutos(r.duracao_s)} min (${quantas(r.viagens, "viagem", "viagens")})`), { sticky: true })
       .addTo(camadaRotas);
   }
 }
 
-function icone(e) {
-  const p = e.posicao, cor = e.barca ? "var(--barca)" : "var(--outra)", t = e.barca ? 28 : 16;
+const escapar = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+function icone(e, agora) {
+  const p = e.posicao, t = e.barca ? 30 : 16, navegando = emCurso(e);
+  const cor = !e.barca ? "var(--l-outra)" : navegando ? corCss(e.previsao.origem, e.previsao.destino) : "var(--tinta)";
   const forma = p.rumo == null
-    ? `<circle cx="12" cy="12" r="7.5" fill="${cor}" stroke="#fff" stroke-width="2.5"/>`
-    : `<path d="M12 1 L20 22 L12 17 L4 22 Z" fill="${cor}" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" transform="rotate(${Number(p.rumo)} 12 12)"/>`;
+    ? `<circle cx="12" cy="12" r="7" fill="${cor}" stroke="var(--papel)" stroke-width="2.5"/>`
+    : `<path d="M12 1.5 C15 5 18.5 13 18.5 19.5 L12 16.5 L5.5 19.5 C5.5 13 9 5 12 1.5 Z" fill="${cor}" stroke="var(--papel)" stroke-width="1.8" stroke-linejoin="round" transform="rotate(${Number(p.rumo)} 12 12)"/>`;
+  // Barca em viagem leva uma plaquinha com o nome e quanto falta.
+  const placa = navegando && e.barca
+    ? `<span class="placa">${escapar(rotulo(e))} <em>→ ${escapar(e.previsao.destino)} ${Math.max(0, Math.round((e.previsao.chegada - agora) / 60))} min</em></span>` : "";
   return L.divIcon({
     // Com estimativa, a posição real passa a ser só a lembrança do último sinal.
-    className: "barco" + (p.idade_s > 300 || e.estimativa ? " velho" : ""),
-    html: `<svg width="${t}" height="${t}" viewBox="0 0 24 24">${forma}</svg>`,
+    className: "barco" + (navegando ? " navegando" : "") + (p.idade_s > 300 || e.estimativa ? " velho" : ""),
+    html: `<div class="casco" style="--cor:${cor}"><svg width="${t}" height="${t}" viewBox="0 0 24 24">${forma}</svg></div>${placa.replace('class="placa"', `class="placa" style="--cor:${cor}"`)}`,
     iconSize: [t, t]
   });
 }
@@ -596,6 +811,7 @@ function desenhar(d) {
     : "Sem conexão com o AISStream: o mapa mostra as últimas posições salvas.";
   $("contagem").textContent = quantas(d.mensagens, "mensagem recebida", "mensagens recebidas") +
     (d.ultima_mensagem_s == null ? "" : ` · última ${ha(d.ultima_mensagem_s)}`);
+  desenharFiltro(d.estacoes);
   desenharNumeros(d);
   desenharAcerto(d);
   desenharChegadas(d);
@@ -612,13 +828,18 @@ function desenhar(d) {
     enquadrado = true;
   }
   if (!camadaEstacoes.getLayers().length) {
-    for (const s of d.estacoes) {
-      L.circle([s.lat, s.lon], { radius: d.raio_estacao_m, color: "#2a78d6", weight: 1, opacity: .5, fillOpacity: .1, interactive: false })
+    d.estacoes.forEach((s, i) => {
+      const cor = s.nome === "Praça XV" ? getComputedStyle(document.documentElement).getPropertyValue("--farol").trim() : corReal(s.nome, s.nome);
+      L.circle([s.lat, s.lon], { radius: d.raio_estacao_m, color: cor, weight: 1, opacity: .45, fillOpacity: .07, dashArray: "2 4", interactive: false })
         .addTo(camadaEstacoes);
-      L.circleMarker([s.lat, s.lon], { radius: 5, color: "#0d366b", weight: 2.5, fillColor: "#fff", fillOpacity: 1 })
-        .bindTooltip(elemento("span", s.nome), { permanent: true, direction: "bottom", offset: [0, 7], className: "nome-estacao" })
-        .addTo(camadaEstacoes);
-    }
+      // Farol: o anel pulsa em tempos diferentes em cada estação.
+      const ativa = s.nome === estacaoEscolhida;
+      L.marker([s.lat, s.lon], {
+        zIndexOffset: 500, title: `Filtrar por ${s.nome}`,
+        icon: L.divIcon({ className: "estacao" + (ativa ? " ativa" : ""), iconSize: [0, 0],
+          html: `<i style="--atraso:${(i * 0.7).toFixed(1)}s"></i><span>${escapar(s.nome)}</span>` })
+      }).on("click", () => escolherEstacao(s.nome)).addTo(camadaEstacoes);
+    });
   }
 
   const outras = $("outras").checked;
@@ -636,19 +857,20 @@ function desenhar(d) {
       m.ponto.bindTooltip("");
       marcas.set(e.mmsi, m);
     }
-    m.ponto.setLatLng([p.lat, p.lon]).setIcon(icone(e)).setZIndexOffset(e.barca ? 1000 : 0);
+    m.ponto.setLatLng([p.lat, p.lon]).setIcon(icone(e, d.agora)).setZIndexOffset(emCurso(e) ? 1500 : e.barca ? 1000 : 0);
     const dica = elemento("div", "");
     dica.append(elemento("strong", rotulo(e)), elemento("div", situacao(p)),
                 elemento("div", `MMSI ${e.mmsi}` + (e.tipo ? ` · tipo ${e.tipo}` : "")));
     if (emCurso(e)) dica.append(elemento("div", `→ ${e.previsao.destino} às ${hora(e.previsao.chegada)}`));
     m.ponto.setTooltipContent(dica);
-    m.trilha.setLatLngs(p.trilha).setStyle({ color: e.barca ? "#2a78d6" : "#7d8894" });
+    m.trilha.setLatLngs(p.trilha).setStyle({ color: emCurso(e) ? corReal(e.previsao.origem, e.previsao.destino) : "#7d8894", weight: 3, opacity: .5 });
   }
   for (const [mmsi, m] of marcas) {
     if (!ativos.has(mmsi)) { m.ponto.remove(); m.trilha.remove(); marcas.delete(mmsi); }
   }
   // Todas: uma barca com saída informada pode nunca ter mandado posição.
   desenharEstimativas(d.embarcacoes);
+  arrumarPlacas();
 
   const itens = d.embarcacoes.filter(e => e.barca || (outras && e.posicao))
     .sort((a, b) => ordemDeSinal(a) - ordemDeSinal(b))  // sinal recente primeiro
@@ -667,6 +889,22 @@ function desenhar(d) {
   $("lista").replaceChildren(...itens);
   if (focado) $("lista").querySelector(`[data-mmsi="${CSS.escape(focado)}"]`)?.focus({ preventScroll: true });
 }
+
+// Plaquinhas não se atropelam: a da barca que chega primeiro fica; as vizinhas somem.
+function arrumarPlacas() {
+  const postas = [];
+  const emViagem = (ultimo?.embarcacoes || []).filter(e => emCurso(e) && marcas.has(e.mmsi))
+    .sort((a, b) => a.previsao.chegada - b.previsao.chegada);
+  for (const e of emViagem) {
+    const m = marcas.get(e.mmsi), el = m.ponto.getElement();
+    if (!el) continue;
+    const p = mapa.latLngToContainerPoint(m.ponto.getLatLng());
+    const bate = postas.some(q => Math.abs(q.x - p.x) < 170 && Math.abs(q.y - p.y) < 26);
+    el.classList.toggle("sem-placa", bate);
+    if (!bate) postas.push(p);
+  }
+}
+mapa.on("zoomend moveend", arrumarPlacas);
 
 $("lista").addEventListener("click", ev => {
   const mmsi = ev.target.closest("button")?.dataset.mmsi;
