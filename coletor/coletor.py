@@ -36,6 +36,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -53,6 +54,10 @@ HORA_DO_APRENDIZADO = 4          # hora local, com pouco movimento
 APRENDER_LIMITE_S = 3 * 3600
 APRENDER_ATRASADO_S = 26 * 3600  # sem resultado há mais que isso: roda logo após a partida
 APRENDER_LOGO_S = 900
+# O Render Free adormece o serviço após 15 minutos sem visitas de fora. O próprio
+# coletor visita o seu endereço público de tempos em tempos, para não depender só
+# do despertador externo (que já falhou e deixou o mapa parado de madrugada).
+AUTOVISITA_S = 8 * 60
 
 
 def variavel(*nomes):
@@ -111,6 +116,27 @@ class Saude(BaseHTTPRequestHandler):
 def atender_saude(porta):
     servidor = painel.Servidor(("0.0.0.0", porta), Saude)
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    endereco = (os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
+    if endereco:
+        threading.Thread(target=autovisita, args=(endereco + "/saude",), daemon=True).start()
+
+
+def autovisita(endereco, intervalo=AUTOVISITA_S):
+    """Visita o endereço público do coletor, para o Render não o adormecer."""
+    falhas = 0
+    while True:
+        time.sleep(intervalo)
+        try:
+            pedido = urllib.request.Request(endereco, headers={"User-Agent": "barcas-coletor"})
+            with urllib.request.urlopen(pedido, timeout=30) as r:
+                r.read()
+            if falhas:
+                nuvem.avisar(f"autovisita voltou a responder após {falhas} falha(s)")
+            falhas = 0
+        except Exception as e:
+            falhas += 1
+            if falhas in (1, 3) or falhas % 12 == 0:
+                nuvem.avisar(f"autovisita falhou ({falhas}x): {type(e).__name__}")
 
 
 def preparar(n):
