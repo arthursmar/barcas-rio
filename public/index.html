@@ -247,6 +247,12 @@
   .barco .placa em { font-style:normal; color:var(--suave); font-weight:500; }
   .barco.navegando .casco::before { content:""; position:absolute; inset:-6px; border-radius:50%; background:radial-gradient(color-mix(in srgb, var(--cor) 45%, transparent), transparent 70%); }
   .barco.sem-placa .placa { display:none; }
+  .botao-rotas a { display:flex !important; align-items:center; gap:6px; width:auto !important; padding:0 10px; font:700 11px/30px var(--mono) !important; text-transform:uppercase; letter-spacing:.06em; text-decoration:none; }
+  .botao-rotas svg { width:18px; height:18px; color:var(--destaque); }
+  .botao-rotas a[aria-pressed="false"] { color:var(--suave) !important; }
+  .botao-rotas a[aria-pressed="false"] svg { color:var(--suave); opacity:.6; }
+  .botao-rotas a[aria-pressed="false"] span { text-decoration:line-through; }
+  body.sem-rotas #legenda :is(.linha-cor, hr) { display:none; }
   .velho { opacity:.55; filter:grayscale(.8); }
 
   #legenda { position:absolute; right:12px; top:12px; z-index:1000; max-width:250px; padding:10px 12px; font-size:11px; border-radius:14px;
@@ -360,10 +366,10 @@
 <main>
   <div id="mapa"></div>
   <div id="legenda" class="cartao">
-    <div class="fixa" style="--cor:var(--l-arariboia)"><i></i>Arariboia</div>
-    <div class="fixa" style="--cor:var(--l-charitas)"><i></i>Charitas</div>
-    <div class="fixa" style="--cor:var(--l-cocota)"><i></i>Cocotá</div>
-    <div class="fixa" style="--cor:var(--l-paqueta)"><i></i>Paquetá</div>
+    <div class="fixa linha-cor" style="--cor:var(--l-arariboia)"><i></i>Arariboia</div>
+    <div class="fixa linha-cor" style="--cor:var(--l-charitas)"><i></i>Charitas</div>
+    <div class="fixa linha-cor" style="--cor:var(--l-cocota)"><i></i>Cocotá</div>
+    <div class="fixa linha-cor" style="--cor:var(--l-paqueta)"><i></i>Paquetá</div>
     <hr class="fixa">
     <div class="fixa"><svg viewBox="0 0 18 14"><path d="M9 0 L15 13 L9 10.5 L3 13 Z" fill="var(--tinta)"/></svg>barca (aponta o rumo)</div>
     <div id="legenda-estimada" hidden><svg viewBox="0 0 18 14"><path d="M0 7H18" stroke="var(--estimada)" stroke-width="7" opacity=".3"/><path d="M0 7H18" stroke="var(--estimada)" stroke-width="2" stroke-dasharray="3 3"/></svg><span>posição <b>estimada</b> de barca sem sinal</span></div>
@@ -423,9 +429,40 @@ $("estacoes-filtro").addEventListener("click", ev => {
 const passaNoFiltro = (...nomes) => !estacaoEscolhida || nomes.includes(estacaoEscolhida);
 
 const camadaRotas = L.layerGroup().addTo(mapa);
+
+// Botão para tirar as linhas coloridas (rotas e rastros) e ver o mapa limpo.
+let rotasVisiveis = true;
+try { rotasVisiveis = localStorage.getItem("barcas:rotas") !== "nao"; } catch (_) {}
+const BotaoRotas = L.Control.extend({
+  options: { position: "topleft" },
+  onAdd() {
+    const caixa = L.DomUtil.create("div", "leaflet-bar botao-rotas");
+    const b = L.DomUtil.create("a", "", caixa);
+    b.href = "#";
+    b.setAttribute("role", "button");
+    b.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15 C7 15 6 5 10 5 S13 15 17 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 4"/><circle cx="3" cy="15" r="2" fill="currentColor"/><circle cx="17" cy="15" r="2" fill="currentColor"/></svg><span>Rotas</span>`;
+    L.DomEvent.disableClickPropagation(caixa);
+    L.DomEvent.on(b, "click", ev => { L.DomEvent.preventDefault(ev); mostrarRotas(!rotasVisiveis); });
+    this.botao = b;
+    return caixa;
+  }
+});
+const botaoRotas = new BotaoRotas().addTo(mapa);
+function mostrarRotas(sim) {
+  rotasVisiveis = sim;
+  try { localStorage.setItem("barcas:rotas", sim ? "sim" : "nao"); } catch (_) {}
+  const b = botaoRotas.botao;
+  b.setAttribute("aria-pressed", String(sim));
+  b.title = sim ? "Esconder as linhas coloridas" : "Mostrar as linhas coloridas";
+  b.setAttribute("aria-label", b.title);
+  if (sim) camadaRotas.addTo(mapa); else camadaRotas.remove();
+  document.body.classList.toggle("sem-rotas", !sim);
+  for (const m of marcas.values()) m.trilha.setStyle({ opacity: sim ? .5 : 0 });
+}
 let rotasDesenhadas = "", temposDesenhados = null;
 const camadaEstacoes = L.layerGroup().addTo(mapa);
 const marcas = new Map();
+mostrarRotas(rotasVisiveis);
 let enquadrado = false, ultimo = null;
 
 // Nomes vêm do rádio AIS: sempre inseridos como texto, nunca como HTML.
@@ -863,7 +900,7 @@ function desenhar(d) {
                 elemento("div", `MMSI ${e.mmsi}` + (e.tipo ? ` · tipo ${e.tipo}` : "")));
     if (emCurso(e)) dica.append(elemento("div", `→ ${e.previsao.destino} às ${hora(e.previsao.chegada)}`));
     m.ponto.setTooltipContent(dica);
-    m.trilha.setLatLngs(p.trilha).setStyle({ color: emCurso(e) ? corReal(e.previsao.origem, e.previsao.destino) : "#7d8894", weight: 3, opacity: .5 });
+    m.trilha.setLatLngs(p.trilha).setStyle({ color: emCurso(e) ? corReal(e.previsao.origem, e.previsao.destino) : "#7d8894", weight: 3, opacity: rotasVisiveis ? .5 : 0 });
   }
   for (const [mmsi, m] of marcas) {
     if (!ativos.has(mmsi)) { m.ponto.remove(); m.trilha.remove(); marcas.delete(mmsi); }
