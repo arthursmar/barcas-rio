@@ -46,12 +46,31 @@
   aside > * { flex:none; }
 
   /* ── cabeçalho ───────────────────────────────────────── */
-  header { position:relative; padding:20px 20px 30px; overflow:hidden; }
+  header { position:relative; padding:22px 20px 78px; overflow:hidden; }
   .marca { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; position:relative; }
   h1 { margin:0; font:800 34px/0.95 var(--titulo); letter-spacing:-.035em; }
   h1 span { color:var(--destaque); }
   .marca p { margin:7px 0 0; font-size:12px; color:var(--suave); }
   .ondas { position:absolute; left:0; right:0; bottom:0; height:22px; color:var(--destaque); opacity:.35; pointer-events:none; }
+  /* Paisagem da baía atrás do título: sol de dia, lua e estrelas à noite. */
+  header > :not(.paisagem):not(.ondas) { position:relative; z-index:1; }
+  .paisagem { position:absolute; left:0; right:0; bottom:10px; width:100%; height:78px; pointer-events:none; }
+  .paisagem .morro-fundo { fill:color-mix(in srgb, var(--destaque) 11%, var(--fundo)); }
+  .paisagem .morro { fill:color-mix(in srgb, var(--destaque) 22%, var(--fundo)); }
+  .paisagem .barquinha { fill:var(--tinta); opacity:.7; animation:navega 48s linear infinite; }
+  @keyframes navega { from { transform:translateX(-40px); } to { transform:translateX(420px); } }
+  .paisagem .bondinho { stroke:color-mix(in srgb, var(--tinta) 30%, transparent); stroke-width:.8; fill:none; }
+  .paisagem .astro { fill:var(--farol); opacity:.55; }
+  .paisagem .astro-halo { fill:var(--farol); opacity:.08; }
+  .paisagem .estrelas { fill:var(--tinta); opacity:0; }
+  @media (prefers-color-scheme: dark) {
+    .paisagem .astro { fill:#f4ecd6; opacity:.8; }
+    .paisagem .astro-halo { fill:#f4ecd6; opacity:.06; }
+    .paisagem .estrelas { opacity:.55; }
+    .paisagem .estrelas circle { animation:brilho 4s ease-in-out infinite; }
+    .paisagem .estrelas circle:nth-child(2n) { animation-delay:-2s; }
+  }
+  @keyframes brilho { 50% { opacity:.25; } }
   .ondas path { animation:mar 9s linear infinite; }
   .ondas path + path { animation-duration:14s; opacity:.6; }
   @keyframes mar { to { transform:translateX(-120px); } }
@@ -65,6 +84,8 @@
   #detalhe + #contagem { margin-top:2px; }
 
   .cartao, li.item, .vazio { background:var(--papel); border:1px solid var(--fio); border-radius:16px; box-shadow:var(--sombra); }
+  :is(#chegadas, #tempos) li.item, .numero-caixa { transition:transform .2s ease, box-shadow .2s ease; }
+  :is(#chegadas, #tempos) li.item:hover, .numero-caixa:hover { transform:translateY(-2px); }
   #aviso-antigas { margin:4px 16px 0; padding:10px 12px; border-radius:12px; border:1px solid var(--farol); background:color-mix(in srgb, var(--farol) 14%, var(--papel)); font-size:12px; }
   #aviso-antigas::before { content:"⚠ "; }
   body.desatualizado :is(#numeros, #chegadas, #partidas, #lista, .leaflet-marker-pane, .leaflet-overlay-pane) { opacity:.4; }
@@ -90,7 +111,10 @@
 
   /* ── números ─────────────────────────────────────────── */
   #numeros { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:14px 16px 0; }
-  .numero-caixa { padding:10px 12px 11px; text-align:left; cursor:pointer; border-radius:14px; }
+  .numero-caixa { position:relative; overflow:hidden; padding:12px 12px 11px; text-align:left; cursor:pointer; border-radius:14px; }
+  .numero-caixa::before { content:""; position:absolute; left:12px; right:12px; top:0; height:3px; border-radius:0 0 3px 3px; background:var(--destaque); }
+  .numero-caixa:nth-child(2)::before { background:var(--bom); }
+  .numero-caixa:nth-child(3)::before { background:var(--farol); }
   .numero-caixa b { display:block; font:800 24px/1.05 var(--titulo); letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
   .numero-caixa b small { font:500 12px var(--mono); color:var(--suave); letter-spacing:0; }
   .numero-caixa span { display:block; font-size:11px; color:var(--suave); line-height:1.25; margin-top:3px; }
@@ -103,7 +127,10 @@
   .titulo label, .titulo small { font-size:12px; color:var(--suave); }
   .titulo input { vertical-align:-2px; accent-color:var(--destaque); }
   ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
-  li.vazio { padding:14px; color:var(--suave); font-size:12px; box-shadow:none; background:transparent; border-style:dashed; }
+  li.vazio { display:flex; align-items:center; gap:12px; padding:14px; color:var(--suave); font-size:12px; box-shadow:none; background:transparent; border-style:dashed; }
+  li.vazio::before { content:""; flex:none; width:34px; height:24px; opacity:.6; background:var(--suave);
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 24'%3E%3Cpath d='M15 3h2v4h-2zM9 8h14v5H9zM3 14h28l-4 6H7z'/%3E%3Cpath d='M1 23q4-3 8 0t8 0t8 0t8 0' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 24'%3E%3Cpath d='M15 3h2v4h-2zM9 8h14v5H9zM3 14h28l-4 6H7z'/%3E%3Cpath d='M1 23q4-3 8 0t8 0t8 0t8 0' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center / contain no-repeat; }
   .linha { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .linha > :first-child { min-width:0; }
   .meta { color:var(--suave); font-size:12px; }
@@ -119,6 +146,9 @@
   .relogio { text-align:right; flex:none; }
   .relogio b { display:block; font:700 26px/1 var(--mono); letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
   .relogio .etiqueta { margin-top:6px; }
+  #chegadas li.item:first-child { background:linear-gradient(135deg, color-mix(in srgb, var(--cor) 13%, var(--papel)) 0%, var(--papel) 60%); border-color:color-mix(in srgb, var(--cor) 35%, var(--fio)); }
+  #chegadas li.item:first-child::after { content:"PRÓXIMA"; position:absolute; right:14px; top:-1px; padding:3px 8px 2px; border-radius:0 0 7px 7px; background:var(--cor); color:var(--papel); font:700 9px/1.2 var(--mono); letter-spacing:.14em; }
+  #chegadas li.item:first-child .linha:first-child { margin-top:8px; }
   #chegadas li.item:first-child .destino { font-size:28px; }
   #chegadas li.item:first-child .relogio b { font-size:34px; color:var(--cor); }
   .travessia { position:relative; height:26px; margin:12px 4px 6px; }
@@ -136,8 +166,10 @@
   #partidas li.item { --cor:var(--destaque); display:grid; grid-template-columns:64px 1fr; gap:0 12px; align-items:center; padding:11px 14px; border:0; border-radius:0; box-shadow:none; background:none; }
   #partidas li.item + li.item { border-top:1px solid var(--fio); }
   #partidas li.vazio { border:0; border-radius:0; }
-  .placa-hora { font:700 18px/1 var(--mono); padding:7px 0; text-align:center; border-radius:8px; background:var(--tinta); color:var(--fundo); letter-spacing:-.02em; position:relative; }
-  .placa-hora::after { content:""; position:absolute; left:0; right:0; top:50%; border-top:1px solid color-mix(in srgb, var(--fundo) 30%, transparent); }
+  .placa-hora { font:700 18px/1 var(--mono); padding:8px 0; text-align:center; border-radius:8px; color:var(--farol); letter-spacing:-.01em; position:relative;
+    background:linear-gradient(#0f2a3a 0 50%, #0b2230 50% 100%); box-shadow:inset 0 -1px 0 rgba(255,255,255,.05), 0 2px 4px rgba(0,0,0,.2); }
+  @media (prefers-color-scheme: dark) { .placa-hora { background:linear-gradient(#173248 0 50%, #11283a 50% 100%); } }
+  .placa-hora::after { content:""; position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(0,0,0,.45); }
   #partidas strong { display:flex; align-items:center; gap:7px; }
   #partidas strong::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--cor); flex:none; }
 
@@ -180,6 +212,9 @@
   /* ── mapa ───────────────────────────────────────────── */
   main { flex:1; min-width:0; min-height:0; position:relative; z-index:0; }
   #mapa { height:100%; background:var(--mar-mapa); }
+  main::after { content:""; position:absolute; inset:0; z-index:500; pointer-events:none;
+    background:radial-gradient(ellipse at 55% 50%, transparent 55%, color-mix(in srgb, var(--fundo) 55%, transparent) 100%),
+               linear-gradient(90deg, color-mix(in srgb, var(--fundo) 70%, transparent), transparent 40px); }
   /* Os mesmos azulejos do OpenStreetMap, tingidos como carta náutica. */
   .leaflet-tile-pane { filter:grayscale(1) sepia(.35) hue-rotate(140deg) saturate(.9) contrast(1.05) brightness(1.03); }
   @media (prefers-color-scheme: dark) {
@@ -187,7 +222,7 @@
   }
   .leaflet-container { font:inherit; }
   .leaflet-bar { border:1px solid var(--fio) !important; border-radius:12px !important; overflow:hidden; box-shadow:var(--sombra) !important; }
-  .leaflet-bar a { background:var(--papel) !important; color:var(--tinta) !important; border-color:var(--fio) !important; }
+  .leaflet-bar a { background:color-mix(in srgb, var(--papel) 82%, transparent) !important; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:var(--tinta) !important; border-color:var(--fio) !important; }
   .leaflet-control-attribution { background:color-mix(in srgb, var(--papel) 80%, transparent) !important; color:var(--suave) !important; }
   .leaflet-control-attribution a { color:var(--destaque); }
   .leaflet-tooltip { background:var(--papel); color:var(--tinta); border:1px solid var(--fio); border-radius:12px; padding:8px 11px; box-shadow:var(--sombra); }
@@ -213,7 +248,8 @@
   .barco.navegando .casco::before { content:""; position:absolute; inset:-6px; border-radius:50%; background:radial-gradient(color-mix(in srgb, var(--cor) 45%, transparent), transparent 70%); }
   .velho { opacity:.55; filter:grayscale(.8); }
 
-  #legenda { position:absolute; right:12px; top:12px; z-index:1000; max-width:250px; padding:10px 12px; font-size:11px; border-radius:14px; }
+  #legenda { position:absolute; right:12px; top:12px; z-index:1000; max-width:250px; padding:10px 12px; font-size:11px; border-radius:14px;
+    background:color-mix(in srgb, var(--papel) 78%, transparent); -webkit-backdrop-filter:blur(10px) saturate(1.3); backdrop-filter:blur(10px) saturate(1.3); }
   #legenda div { display:flex; align-items:center; gap:8px; }
   #legenda div + div { margin-top:5px; }
   #legenda svg { flex:none; width:18px; height:14px; }
@@ -221,7 +257,7 @@
   #legenda hr { border:0; border-top:1px dashed var(--fio); margin:7px 0; }
 
   @media (prefers-reduced-motion: reduce) {
-    .ondas path, .rota-fluxo, .estacao i::after, #conexao.conectado::before { animation:none !important; }
+    .ondas path, .paisagem *, .rota-fluxo, .estacao i::after, #conexao.conectado::before { animation:none !important; }
     .travessia .barquinho, .anel .valor { transition:none; }
   }
 
@@ -232,7 +268,7 @@
     header { padding:8px 16px 12px; }
     h1 { font-size:26px; }
     .marca p { display:none; }
-    .ondas { display:none; }
+    .ondas, .paisagem { display:none; }
     #legenda { top:10px; right:10px; max-width:180px; padding:6px 9px; font-size:10px; }
     #legenda .fixa { display:none; }
     #legenda:not(.tem-estimada) { display:none; }
@@ -252,6 +288,15 @@
     </div>
     <div id="detalhe"></div>
     <div id="contagem"></div>
+    <svg class="paisagem" viewBox="0 0 400 80" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <g class="estrelas"><circle cx="40" cy="14" r="1"/><circle cx="92" cy="30" r=".8"/><circle cx="150" cy="10" r="1.1"/><circle cx="214" cy="24" r=".8"/><circle cx="262" cy="8" r="1"/><circle cx="330" cy="20" r=".9"/><circle cx="372" cy="36" r=".7"/></g>
+      <circle class="astro" cx="222" cy="30" r="12"/>
+      <circle class="astro-halo" cx="222" cy="30" r="22"/>
+      <path class="morro-fundo" d="M0 80 L0 64 Q30 54 52 58 Q70 34 84 30 L86 24 L88 30 Q104 36 118 54 Q150 48 176 60 Q206 54 236 64 Q300 60 400 66 L400 80 Z"/>
+      <path class="morro" d="M196 80 L196 72 Q226 62 246 66 Q258 34 278 30 Q296 32 300 58 Q306 52 318 54 Q330 24 352 22 Q372 22 378 46 Q386 62 400 64 L400 80 Z"/>
+      <path class="bondinho" d="M300 40 L340 26" />
+      <path class="barquinha" d="M0 74 h18 l-3 4 h-12 z M5 70 h9 v4 h-9 z M9 67 h1.5 v3 h-1.5 z"/>
+    </svg>
     <svg class="ondas" viewBox="0 0 520 22" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0 12 q15-8 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0" fill="none" stroke="currentColor" stroke-width="1.5"/>
       <path d="M0 17 q20-6 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" fill="none" stroke="currentColor" stroke-width="1"/>
