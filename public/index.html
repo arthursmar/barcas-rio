@@ -216,9 +216,9 @@
     background:radial-gradient(ellipse at 55% 50%, transparent 55%, color-mix(in srgb, var(--fundo) 55%, transparent) 100%),
                linear-gradient(90deg, color-mix(in srgb, var(--fundo) 70%, transparent), transparent 40px); }
   /* Os mesmos azulejos do OpenStreetMap, tingidos como carta náutica. */
-  .leaflet-tile-pane { filter:grayscale(1) sepia(.35) hue-rotate(140deg) saturate(.9) contrast(1.05) brightness(1.03); }
+  .leaflet-tile-pane { filter:grayscale(1) sepia(.2) hue-rotate(140deg) saturate(.6) contrast(.85) brightness(1.02); }
   @media (prefers-color-scheme: dark) {
-    .leaflet-tile-pane { filter:invert(1) grayscale(1) contrast(1.25) brightness(.75) sepia(.55) hue-rotate(165deg) saturate(1.9); }
+    .leaflet-tile-pane { filter:invert(1) grayscale(1) contrast(.8) brightness(.7) sepia(.4) hue-rotate(165deg) saturate(1.2); }
   }
   .leaflet-container { font:inherit; }
   .leaflet-bar { border:1px solid var(--fio) !important; border-radius:12px !important; overflow:hidden; box-shadow:var(--sombra) !important; }
@@ -385,8 +385,9 @@ if (!window.L) {
 }
 const mapa = L.map("mapa", { zoomControl: false }).setView([-22.865, -43.14], 12);
 L.control.zoom({ position: "topleft" }).addTo(mapa);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19, attribution: "© OpenStreetMap"
+// Base sem rótulos (ruas, bairros, POIs): só a geografia, para as barcas se destacarem.
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 16, attribution: "Tiles © Esri"
 }).addTo(mapa);
 
 // Cada linha tem a sua cor, no mapa e nos cartões (como num mapa de metrô).
