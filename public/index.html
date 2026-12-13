@@ -385,8 +385,9 @@ if (!window.L) {
 }
 const mapa = L.map("mapa", { zoomControl: false }).setView([-22.865, -43.14], 12);
 L.control.zoom({ position: "topleft" }).addTo(mapa);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19, attribution: "© OpenStreetMap"
+// Base sem rótulos (ruas, bairros, POIs): só a geografia, para as barcas se destacarem.
+L.tileLayer("https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png", {
+  maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO"
 }).addTo(mapa);
 
 // Cada linha tem a sua cor, no mapa e nos cartões (como num mapa de metrô).
