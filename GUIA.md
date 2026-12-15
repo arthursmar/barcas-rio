@@ -76,7 +76,7 @@ Tudo o que é específico do Rio está em poucos lugares. Comece por um papel, c
 | `coletor/rotas_osm.json` | desenho das linhas no mapa e para estimar posição de barca sem sinal (veja 4.2) |
 | `public/index.html` | nomes das linhas e cores (`LINHAS`, variáveis `--l-...`, a legenda `.linha-cor`), título, textos, e a estação "principal" (`"Praça XV"`) |
 | `coletor/Dockerfile` | `TZ=America/Sao_Paulo`: troque pelo fuso da sua cidade. Horários aprendidos usam a hora local |
-| `coletor/horarios.py` | `TIPOS_DIA` (dia útil, sábado, domingo) e feriados, se o seu serviço for diferente |
+| `coletor/horarios.py` | `TIPOS_DIA` (dia útil, sábado, domingo; o código não trata feriados) |
 
 Dica: procure por `Praça XV`, `Cocot`, `Paquet`, `Arariboia`, `Charitas` e `Guanabara` em todo o repositório (`grep -rn`) para achar o que sobrou.
 
