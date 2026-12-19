@@ -141,6 +141,6 @@ async function carregarVivo() {
     const e = await r.json(); vivo = new Map(e.embarcacoes.filter(x => x.barca).map(x => [norm(x.nome), x])); pintarAgora();
   } catch (_) {}
 }
-fetch("frota.json").then(r => r.json()).then(d => { iniciar(d); carregarVivo(); setInterval(carregarVivo, 30000); })
+fetch("/frota/frota.json").then(r => r.json()).then(d => { iniciar(d); carregarVivo(); setInterval(carregarVivo, 30000); })
   .catch(() => { $("grade").textContent = "Não consegui carregar os dados da frota."; });
 </script></body></html>
