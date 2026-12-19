@@ -40,7 +40,9 @@ from websockets.exceptions import WebSocketException
 
 import historico
 
-WS_URL = "wss://stream.aisstream.io/v0/stream"
+# O AISStream fecha em 31/12/2026. O Open Waters aceita o mesmo formato: basta
+# AIS_WS_URL=wss://ais.openwaters.io/v0/stream (e AISSTREAM_API_KEY = token dele).
+WS_URL = os.environ.get("AIS_WS_URL") or "wss://stream.aisstream.io/v0/stream"
 # O AISStream pode demorar mais de 30 s para aceitar a conexão
 # (o padrão do websockets é 10 s).
 OPEN_TIMEOUT_S = 90
@@ -84,6 +86,8 @@ KNOWN_MMSI = {
     "710030930": "HARPIA",
     "710102038": "INGA II",
     "710102039": "NETUNO",
+    "710102036": "ITAIPU",
+    "710102045": "BRIZAMAR",
     "710102046": "CHARITAS",
 }
 

@@ -14,6 +14,9 @@ services:
     envVars:
       - key: AISSTREAM_API_KEY
         sync: false
+      # Fonte AIS. Vazio = AISStream (fecha em 31/12/2026). Open Waters: wss://ais.openwaters.io/v0/stream
+      - key: AIS_WS_URL
+        sync: false
       - key: UPSTASH_REDIS_REST_URL
         sync: false
       - key: UPSTASH_REDIS_REST_TOKEN

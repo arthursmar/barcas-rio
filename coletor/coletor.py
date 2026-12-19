@@ -262,6 +262,10 @@ def main():
             resumir(*a, **k), tracker.embarcacoes, tracker.historico)
         painel.INTERVALO_PAGINA_PUBLICA_S = intervalo
         caixas = [base.BBOX_GUANABARA]
+        # Baía da Ilha Grande (Mangaratiba, Abraão, Angra): desligada até
+        # BARCAS_ILHA_GRANDE=1 no painel do Render.
+        if os.environ.get("BARCAS_ILHA_GRANDE", "").lower() in ("1", "sim", "true"):
+            caixas.append(base.BBOX_ILHA_GRANDE)
         p = painel.Painel(tracker, caixas, chave, publico=True, outras=False)
         n.painel = p
         asyncio.run(painel.executar(
