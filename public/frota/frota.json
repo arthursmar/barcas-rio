@@ -1,0 +1,471 @@
+{
+ "periodo": "27/11 a 18/12/2026",
+ "fonte": "Edital SPTA-RJ (Anexo D) e histórico AIS do barcas.rio",
+ "barcas": [
+  {
+   "ais": "CORCOVADO",
+   "nome": "Corcovado",
+   "classe": "US2000",
+   "capacidade": 2000,
+   "construtor": "Estaleiro AFAI (China)",
+   "ano": null,
+   "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Praça XV – Arariboia"
+   ],
+   "obs": "Dois conveses, climatizada. Só opera na Arariboia.",
+   "mmsi": "710023770",
+   "viagens": 92,
+   "linhas_observadas": [
+    {
+     "linha": "Arariboia",
+     "viagens": 92
+    }
+   ],
+   "vel_media_nos": 10.3,
+   "vel_pico_nos": 13.3,
+   "duracao_mediana_min": 16.4,
+   "parada_mediana_min": 6.9,
+   "horas_navegando": 24.5,
+   "horas_paradas": 94.0
+  },
+  {
+   "ais": "PAO DE ACUCAR",
+   "nome": "Pão de Açúcar",
+   "classe": "US2000",
+   "capacidade": 2000,
+   "construtor": "Estaleiro AFAI (China)",
+   "ano": null,
+   "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Praça XV – Arariboia"
+   ],
+   "obs": "Dois conveses, climatizada. Só opera na Arariboia.",
+   "mmsi": "710021070",
+   "viagens": 40,
+   "linhas_observadas": [
+    {
+     "linha": "Arariboia",
+     "viagens": 40
+    }
+   ],
+   "vel_media_nos": 11.0,
+   "vel_pico_nos": 14.3,
+   "duracao_mediana_min": 15.8,
+   "parada_mediana_min": 5.5,
+   "horas_navegando": 10.0,
+   "horas_paradas": 48.2
+  },
+  {
+   "ais": "ITACOATIARA",
+   "nome": "Itacoatiara",
+   "classe": "US2000",
+   "capacidade": 2000,
+   "construtor": "Estaleiro AFAI (China)",
+   "ano": null,
+   "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Praça XV – Arariboia"
+   ],
+   "obs": "Dois conveses, climatizada. Só opera na Arariboia.",
+   "mmsi": "710024480",
+   "viagens": 85,
+   "linhas_observadas": [
+    {
+     "linha": "Arariboia",
+     "viagens": 85
+    }
+   ],
+   "vel_media_nos": 10.3,
+   "vel_pico_nos": 13.2,
+   "duracao_mediana_min": 15.8,
+   "parada_mediana_min": 7.0,
+   "horas_navegando": 23.0,
+   "horas_paradas": 74.5
+  },
+  {
+   "ais": "GAVEA",
+   "nome": "Gávea I",
+   "classe": "HC18",
+   "capacidade": 1300,
+   "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
+   "ano": null,
+   "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Arariboia",
+    "Paquetá",
+    "Cocotá"
+   ],
+   "obs": "Dois conveses.",
+   "mmsi": null,
+   "viagens": 0,
+   "linhas_observadas": [],
+   "vel_media_nos": null,
+   "vel_pico_nos": null,
+   "duracao_mediana_min": null,
+   "parada_mediana_min": null,
+   "horas_navegando": null,
+   "horas_paradas": null
+  },
+  {
+   "ais": "INGA II",
+   "nome": "Ingá II",
+   "classe": "HC18",
+   "capacidade": 1300,
+   "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
+   "ano": null,
+   "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Arariboia",
+    "Paquetá",
+    "Cocotá"
+   ],
+   "obs": "Dois conveses.",
+   "mmsi": "710102038",
+   "viagens": 16,
+   "linhas_observadas": [
+    {
+     "linha": "Arariboia",
+     "viagens": 16
+    }
+   ],
+   "vel_media_nos": 9.5,
+   "vel_pico_nos": 10.4,
+   "duracao_mediana_min": 18.1,
+   "parada_mediana_min": 9.3,
+   "horas_navegando": 4.8,
+   "horas_paradas": 94.1
+  },
+  {
+   "ais": "URCA III",
+   "nome": "Urca III",
+   "classe": "HC18",
+   "capacidade": 1300,
+   "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
+   "ano": null,
+   "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Arariboia",
+    "Paquetá",
+    "Cocotá"
+   ],
+   "obs": "Dois conveses.",
+   "mmsi": "710019710",
+   "viagens": 43,
+   "linhas_observadas": [
+    {
+     "linha": "Arariboia",
+     "viagens": 42
+    },
+    {
+     "linha": "Cocotá",
+     "viagens": 1
+    }
+   ],
+   "vel_media_nos": 9.3,
+   "vel_pico_nos": 10.9,
+   "duracao_mediana_min": 18.2,
+   "parada_mediana_min": 7.8,
+   "horas_navegando": 13.2,
+   "horas_paradas": 152.3
+  },
+  {
+   "ais": "NEVES V",
+   "nome": "Neves V",
+   "classe": "HC18",
+   "capacidade": 1300,
+   "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
+   "ano": null,
+   "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Arariboia",
+    "Paquetá",
+    "Cocotá"
+   ],
+   "obs": "Dois conveses.",
+   "mmsi": null,
+   "viagens": 0,
+   "linhas_observadas": [],
+   "vel_media_nos": null,
+   "vel_pico_nos": null,
+   "duracao_mediana_min": null,
+   "parada_mediana_min": null,
+   "horas_navegando": null,
+   "horas_paradas": null
+  },
+  {
+   "ais": "ILHA GRANDE",
+   "nome": "Ilha Grande",
+   "classe": "Inace500",
+   "capacidade": 500,
+   "construtor": "INACE (Ceará)",
+   "ano": null,
+   "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Arariboia",
+    "Paquetá",
+    "Charitas"
+   ],
+   "obs": "Um convés.",
+   "mmsi": "710025930",
+   "viagens": 0,
+   "linhas_observadas": [],
+   "vel_media_nos": null,
+   "vel_pico_nos": null,
+   "duracao_mediana_min": null,
+   "parada_mediana_min": null,
+   "horas_navegando": 0.0,
+   "horas_paradas": 0.0
+  },
+  {
+   "ais": "ANGRA DOS REIS",
+   "nome": "Angra dos Reis",
+   "classe": "Inace500",
+   "capacidade": 500,
+   "construtor": "INACE (Ceará)",
+   "ano": null,
+   "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Arariboia",
+    "Paquetá",
+    "Charitas"
+   ],
+   "obs": "Um convés.",
+   "mmsi": "710004485",
+   "viagens": 24,
+   "linhas_observadas": [
+    {
+     "linha": "Charitas",
+     "viagens": 18
+    },
+    {
+     "linha": "Arariboia",
+     "viagens": 6
+    }
+   ],
+   "vel_media_nos": 10.7,
+   "vel_pico_nos": 15.8,
+   "duracao_mediana_min": 24.9,
+   "parada_mediana_min": 6.7,
+   "horas_navegando": 9.3,
+   "horas_paradas": 40.3
+  },
+  {
+   "ais": "APOLO 1",
+   "nome": "Apolo I",
+   "classe": "MC25",
+   "capacidade": 237,
+   "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
+   "ano": null,
+   "vmax_classe_nos": 28,
+   "vserv_classe_nos": 25,
+   "linhas_edital": [
+    "Charitas",
+    "Paquetá",
+    "Cocotá",
+    "Arariboia (se preciso)"
+   ],
+   "obs": "Catamarã rápido (CityCat 29, Rodriquez, 2005). 28 nós é o de prova de mar (Apolo I fez 28,1); 25 é a velocidade de serviço. É a classe da linha Charitas.",
+   "mmsi": "710020990",
+   "viagens": 37,
+   "linhas_observadas": [
+    {
+     "linha": "Charitas",
+     "viagens": 37
+    }
+   ],
+   "vel_media_nos": 11.0,
+   "vel_pico_nos": 16.0,
+   "duracao_mediana_min": 25.2,
+   "parada_mediana_min": 3.5,
+   "horas_navegando": 16.4,
+   "horas_paradas": 70.8
+  },
+  {
+   "ais": "ZEUS I",
+   "nome": "Zeus I",
+   "classe": "MC25",
+   "capacidade": 237,
+   "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
+   "ano": null,
+   "vmax_classe_nos": 28,
+   "vserv_classe_nos": 25,
+   "linhas_edital": [
+    "Charitas",
+    "Paquetá",
+    "Cocotá",
+    "Arariboia (se preciso)"
+   ],
+   "obs": "Catamarã rápido (CityCat 29, Rodriquez, 2005). 28 nós é o de prova de mar (Apolo I fez 28,1); 25 é a velocidade de serviço. É a classe da linha Charitas.",
+   "mmsi": "710020980",
+   "viagens": 14,
+   "linhas_observadas": [
+    {
+     "linha": "Charitas",
+     "viagens": 14
+    }
+   ],
+   "vel_media_nos": 11.1,
+   "vel_pico_nos": 14.9,
+   "duracao_mediana_min": 25.8,
+   "parada_mediana_min": 0.0,
+   "horas_navegando": 5.9,
+   "horas_paradas": 12.8
+  },
+  {
+   "ais": "NETUNO",
+   "nome": "Netuno I",
+   "classe": "MC25",
+   "capacidade": 237,
+   "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
+   "ano": null,
+   "vmax_classe_nos": 28,
+   "vserv_classe_nos": 25,
+   "linhas_edital": [
+    "Charitas",
+    "Paquetá",
+    "Cocotá",
+    "Arariboia (se preciso)"
+   ],
+   "obs": "Catamarã rápido (CityCat 29, Rodriquez, 2005). 28 nós é o de prova de mar (Apolo I fez 28,1); 25 é a velocidade de serviço. É a classe da linha Charitas.",
+   "mmsi": "710102039",
+   "viagens": 43,
+   "linhas_observadas": [
+    {
+     "linha": "Charitas",
+     "viagens": 42
+    },
+    {
+     "linha": "Arariboia",
+     "viagens": 1
+    }
+   ],
+   "vel_media_nos": 11.4,
+   "vel_pico_nos": 21.4,
+   "duracao_mediana_min": 24.3,
+   "parada_mediana_min": 6.0,
+   "horas_navegando": 17.2,
+   "horas_paradas": 112.7
+  },
+  {
+   "ais": "CHARITAS",
+   "nome": "Charitas",
+   "classe": "Tradicional",
+   "capacidade": 500,
+   "construtor": "Maclaren (500) / Higgins (1000)",
+   "ano": 1986,
+   "vmax_classe_nos": 12,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Mangaratiba – Abraão",
+    "Angra – Abraão"
+   ],
+   "obs": "Construída em 1986. No AIS faz Cocotá nos dias úteis.",
+   "mmsi": "710102046",
+   "viagens": 14,
+   "linhas_observadas": [
+    {
+     "linha": "Cocotá",
+     "viagens": 11
+    },
+    {
+     "linha": "Arariboia",
+     "viagens": 3
+    }
+   ],
+   "vel_media_nos": 7.7,
+   "vel_pico_nos": 9.2,
+   "duracao_mediana_min": 52.5,
+   "parada_mediana_min": 8.0,
+   "horas_navegando": 11.1,
+   "horas_paradas": 40.9
+  },
+  {
+   "ais": "BRIZAMAR",
+   "nome": "Brizamar",
+   "classe": "Tradicional",
+   "capacidade": 500,
+   "construtor": "Maclaren (500) / Higgins (1000)",
+   "ano": 1986,
+   "vmax_classe_nos": 12,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Mangaratiba – Abraão",
+    "Angra – Abraão"
+   ],
+   "obs": "Divisão Sul (Baía da Ilha Grande).",
+   "mmsi": null,
+   "viagens": 0,
+   "linhas_observadas": [],
+   "vel_media_nos": null,
+   "vel_pico_nos": null,
+   "duracao_mediana_min": null,
+   "parada_mediana_min": null,
+   "horas_navegando": null,
+   "horas_paradas": null
+  },
+  {
+   "ais": "ITAIPU",
+   "nome": "Itaipu",
+   "classe": "Tradicional",
+   "capacidade": 1000,
+   "construtor": "Maclaren (500) / Higgins (1000)",
+   "ano": 1951,
+   "vmax_classe_nos": 12,
+   "vserv_classe_nos": null,
+   "linhas_edital": [
+    "Mangaratiba – Abraão",
+    "Angra – Abraão"
+   ],
+   "obs": "Construída em 1951, a mais antiga da frota.",
+   "mmsi": null,
+   "viagens": 0,
+   "linhas_observadas": [],
+   "vel_media_nos": null,
+   "vel_pico_nos": null,
+   "duracao_mediana_min": null,
+   "parada_mediana_min": null,
+   "horas_navegando": null,
+   "horas_paradas": null
+  },
+  {
+   "ais": "HARPIA",
+   "nome": "Harpia",
+   "classe": "Reserva",
+   "capacidade": null,
+   "construtor": null,
+   "ano": null,
+   "vmax_classe_nos": null,
+   "vserv_classe_nos": null,
+   "linhas_edital": [],
+   "obs": "Reserva da linha Charitas; no AIS faz Arariboia e Charitas.",
+   "mmsi": "710030930",
+   "viagens": 76,
+   "linhas_observadas": [
+    {
+     "linha": "Charitas",
+     "viagens": 38
+    },
+    {
+     "linha": "Arariboia",
+     "viagens": 38
+    }
+   ],
+   "vel_media_nos": 10.7,
+   "vel_pico_nos": 15.7,
+   "duracao_mediana_min": 20.1,
+   "parada_mediana_min": 7.2,
+   "horas_navegando": 27.4,
+   "horas_paradas": 177.7
+  }
+ ]
+}
