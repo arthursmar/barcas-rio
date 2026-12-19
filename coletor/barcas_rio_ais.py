@@ -75,6 +75,7 @@ KNOWN_MMSI = {
     # Conferidos em capturas de tela do MarineTraffic (27/11/2026).
     "710004485": "ANGRA DOS REIS",
     "710019710": "URCA III",
+    "710020960": "NEVES V",
     "710020980": "ZEUS I",
     "710020990": "APOLO 1",
     "710023770": "CORCOVADO",
