@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 
 FILA = "barcas:fila"
 ESTADO = "barcas:estado"
+RELATORIO = "barcas:relatorio"
 TRAVA = "barcas:coletor"
 ULTIMO_ENVIO = "barcas:ultimo_envio"
 MMSI = "barcas:mmsi"
@@ -292,6 +293,11 @@ class Nuvem:
 
     def publicar(self, resumo):
         self.redis("SET", ESTADO, base64.b64encode(gzip.compress(resumo, 6)).decode("ascii"))
+
+    def publicar_relatorio(self, dados):
+        """Dados do relatório /relatorios/padroes, no mesmo formato do estado."""
+        texto = json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        self.redis("SET", RELATORIO, base64.b64encode(gzip.compress(texto, 6)).decode("ascii"))
 
     # partida
     def semear(self, arquivo):
