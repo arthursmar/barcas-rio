@@ -23,7 +23,7 @@ def validar(texto):
     metade = len(chave) // 2
     if len(chave) % 2 == 0 and metade >= 16 and chave[:metade] == chave[metade:]:
         return None, "A chave parece ter sido colada duas vezes. Apague e cole uma vez só."
-    if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", chave):
+    if not re.fullmatch(r"[A-Za-z0-9._-]{16,512}", chave):
         return None, "Formato inesperado: confira se copiou só a chave, sem espaços."
     return chave, None
 
