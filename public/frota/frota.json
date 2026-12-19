@@ -10,6 +10,7 @@
    "construtor": "Estaleiro AFAI (China)",
    "ano": null,
    "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Praça XV – Arariboia"
    ],
@@ -37,6 +38,7 @@
    "construtor": "Estaleiro AFAI (China)",
    "ano": null,
    "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Praça XV – Arariboia"
    ],
@@ -64,6 +66,7 @@
    "construtor": "Estaleiro AFAI (China)",
    "ano": null,
    "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Praça XV – Arariboia"
    ],
@@ -91,6 +94,7 @@
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
    "ano": null,
    "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Arariboia",
     "Paquetá",
@@ -115,6 +119,7 @@
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
    "ano": null,
    "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Arariboia",
     "Paquetá",
@@ -144,6 +149,7 @@
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
    "ano": null,
    "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Arariboia",
     "Paquetá",
@@ -177,6 +183,7 @@
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
    "ano": null,
    "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Arariboia",
     "Paquetá",
@@ -201,6 +208,7 @@
    "construtor": "INACE (Ceará)",
    "ano": null,
    "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Arariboia",
     "Paquetá",
@@ -225,6 +233,7 @@
    "construtor": "INACE (Ceará)",
    "ano": null,
    "vmax_classe_nos": 18,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Arariboia",
     "Paquetá",
@@ -257,14 +266,15 @@
    "capacidade": 237,
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
    "ano": null,
-   "vmax_classe_nos": 25,
+   "vmax_classe_nos": 28,
+   "vserv_classe_nos": 25,
    "linhas_edital": [
     "Charitas",
     "Paquetá",
     "Cocotá",
     "Arariboia (se preciso)"
    ],
-   "obs": "Catamarã rápido. É a classe da linha Charitas.",
+   "obs": "Catamarã rápido (CityCat 29, Rodriquez, 2005). 28 nós é o de prova de mar (Apolo I fez 28,1); 25 é a velocidade de serviço. É a classe da linha Charitas.",
    "mmsi": "710020990",
    "viagens": 37,
    "linhas_observadas": [
@@ -287,14 +297,15 @@
    "capacidade": 237,
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
    "ano": null,
-   "vmax_classe_nos": 25,
+   "vmax_classe_nos": 28,
+   "vserv_classe_nos": 25,
    "linhas_edital": [
     "Charitas",
     "Paquetá",
     "Cocotá",
     "Arariboia (se preciso)"
    ],
-   "obs": "Catamarã rápido. É a classe da linha Charitas.",
+   "obs": "Catamarã rápido (CityCat 29, Rodriquez, 2005). 28 nós é o de prova de mar (Apolo I fez 28,1); 25 é a velocidade de serviço. É a classe da linha Charitas.",
    "mmsi": "710020980",
    "viagens": 14,
    "linhas_observadas": [
@@ -317,14 +328,15 @@
    "capacidade": 237,
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
    "ano": null,
-   "vmax_classe_nos": 25,
+   "vmax_classe_nos": 28,
+   "vserv_classe_nos": 25,
    "linhas_edital": [
     "Charitas",
     "Paquetá",
     "Cocotá",
     "Arariboia (se preciso)"
    ],
-   "obs": "Catamarã rápido. É a classe da linha Charitas.",
+   "obs": "Catamarã rápido (CityCat 29, Rodriquez, 2005). 28 nós é o de prova de mar (Apolo I fez 28,1); 25 é a velocidade de serviço. É a classe da linha Charitas.",
    "mmsi": "710102039",
    "viagens": 43,
    "linhas_observadas": [
@@ -352,6 +364,7 @@
    "construtor": "Maclaren (500) / Higgins (1000)",
    "ano": 1986,
    "vmax_classe_nos": 12,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Mangaratiba – Abraão",
     "Angra – Abraão"
@@ -384,6 +397,7 @@
    "construtor": "Maclaren (500) / Higgins (1000)",
    "ano": 1986,
    "vmax_classe_nos": 12,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Mangaratiba – Abraão",
     "Angra – Abraão"
@@ -407,6 +421,7 @@
    "construtor": "Maclaren (500) / Higgins (1000)",
    "ano": 1951,
    "vmax_classe_nos": 12,
+   "vserv_classe_nos": null,
    "linhas_edital": [
     "Mangaratiba – Abraão",
     "Angra – Abraão"
@@ -430,6 +445,7 @@
    "construtor": null,
    "ano": null,
    "vmax_classe_nos": null,
+   "vserv_classe_nos": null,
    "linhas_edital": [],
    "obs": "Reserva da linha Charitas; no AIS faz Arariboia e Charitas.",
    "mmsi": "710030930",

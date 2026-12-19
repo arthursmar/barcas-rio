@@ -15,8 +15,8 @@ CLASSES = {
              "linhas_edital": ["Arariboia", "Paquetá", "Cocotá"], "obs": "Dois conveses."},
     "Inace500": {"capacidade": 500, "vmax_classe_nos": 18, "construtor": "INACE (Ceará)",
                  "linhas_edital": ["Arariboia", "Paquetá", "Charitas"], "obs": "Um convés."},
-    "MC25": {"capacidade": 237, "vmax_classe_nos": 25, "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
-             "linhas_edital": ["Charitas", "Paquetá", "Cocotá", "Arariboia (se preciso)"], "obs": "Catamarã rápido. É a classe da linha Charitas."},
+    "MC25": {"capacidade": 237, "vmax_classe_nos": 28, "vserv_classe_nos": 25, "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
+             "linhas_edital": ["Charitas", "Paquetá", "Cocotá", "Arariboia (se preciso)"], "obs": "Catamarã rápido (CityCat 29, Rodriquez, 2005). 28 nós é o de prova de mar (Apolo I fez 28,1); 25 é a velocidade de serviço. É a classe da linha Charitas."},
     "Tradicional": {"capacidade": 500, "vmax_classe_nos": 12, "construtor": "Maclaren (500) / Higgins (1000)",
                     "linhas_edital": ["Mangaratiba – Abraão", "Angra – Abraão"], "obs": "Divisão Sul (Baía da Ilha Grande)."},
 }
@@ -57,7 +57,7 @@ def main(viagens_csv, resumo_csv):
         r = resumo.get(ais, {})
         out["barcas"].append({
             "ais": ais, "nome": nome, "classe": extra.get("classe_nome") or cls, "capacidade": info.get("capacidade"),
-            "construtor": info.get("construtor"), "ano": info.get("ano"), "vmax_classe_nos": info.get("vmax_classe_nos"),
+            "construtor": info.get("construtor"), "ano": info.get("ano"), "vmax_classe_nos": info.get("vmax_classe_nos"), "vserv_classe_nos": info.get("vserv_classe_nos"),
             "linhas_edital": info.get("linhas_edital", []), "obs": obs, "mmsi": r.get("mmsi"),
             "viagens": len(vs),
             "linhas_observadas": [{"linha": k, "viagens": n} for k, n in linhas.most_common()],

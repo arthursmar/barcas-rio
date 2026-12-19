@@ -35,14 +35,14 @@ td.n,th.n{text-align:right}small{color:var(--suave)}
 <h2>Embarcações</h2>
 <div class="filtros" id="filtros" role="group" aria-label="Filtrar por classe"></div>
 <div class="grade" id="grade"></div>
-<p><small>Velocidade média = distância percorrida ÷ duração da viagem entre estações, com manobras. Pico = maior velocidade registrada numa viagem. "Agora" vem do sinal AIS ao vivo. Barcas sem viagens medidas ainda não transmitiram na baía de Guanabara no período, ou estão fora de serviço.</small></p>
+<p><small>A máxima da classe é a de projeto ou de prova de mar (MC-25: 28 nós, 25 em serviço). Velocidade média = distância percorrida ÷ duração da viagem entre estações, com manobras. Pico = maior velocidade registrada numa viagem. "Agora" vem do sinal AIS ao vivo. Barcas sem viagens medidas ainda não transmitiram na baía de Guanabara no período, ou estão fora de serviço.</small></p>
 
 <h2>Linhas</h2>
 <table><thead><tr><th>Linha</th><th class="n">Distância</th><th class="n">Travessia</th><th class="n">Tempo máx. (edital)</th><th>Classes previstas</th></tr></thead><tbody id="linhas"></tbody></table>
 <p><small>Tempos e distâncias do Anexo I e dos indicadores do edital (SPTA-RJ). Charitas↔Arariboia não é linha: é só reposicionamento.</small></p>
 
 <h2>Por classe</h2>
-<table><thead><tr><th>Classe</th><th class="n">Barcas</th><th class="n">Capacidade</th><th class="n">Vel. média medida</th><th class="n">Vel. máx. da classe</th></tr></thead><tbody id="classes"></tbody></table>
+<table><thead><tr><th>Classe</th><th class="n">Barcas</th><th class="n">Capacidade</th><th class="n">Vel. média medida</th><th class="n">Vel. máx. da classe (prova)</th></tr></thead><tbody id="classes"></tbody></table>
 <p><small>Projeto independente, sem vínculo com a operadora. Ficha técnica: edital da licitação do SPTA-RJ; velocidades medidas: AIS (via AISStream e Open Waters).</small></p>
 </main>
 <script>
@@ -71,11 +71,15 @@ function cartao(b) {
   if (b.viagens) {
     linha("Velocidade média", fmt(b.vel_media_nos, " nós"));
     linha("Pico numa viagem", fmt(b.vel_pico_nos, " nós"));
-    if (b.vmax_classe_nos) linha("Máx. da classe", b.vmax_classe_nos + " nós");
+    if (b.vmax_classe_nos) linha(b.vserv_classe_nos ? "Máx. de prova (classe)" : "Máx. da classe", b.vmax_classe_nos + " nós");
+    if (b.vserv_classe_nos) linha("Velocidade de serviço", b.vserv_classe_nos + " nós");
     linha("Viagens medidas", String(b.viagens));
     linha("Duração mediana", fmt(b.duracao_mediana_min, " min"));
     linha("Parada típica no cais", fmt(b.parada_mediana_min, " min"));
-  } else if (b.vmax_classe_nos) linha("Máx. da classe", b.vmax_classe_nos + " nós");
+  } else if (b.vmax_classe_nos) {
+    linha(b.vserv_classe_nos ? "Máx. de prova (classe)" : "Máx. da classe", b.vmax_classe_nos + " nós");
+    if (b.vserv_classe_nos) linha("Velocidade de serviço", b.vserv_classe_nos + " nós");
+  }
   c.append(dl);
   if (b.viagens && b.vel_media_nos != null && b.vmax_classe_nos) {
     const barra = el("div", null, "barra"); const i = el("i"); i.style.width = Math.min(100, b.vel_media_nos / b.vmax_classe_nos * 100) + "%"; barra.append(i); c.append(barra);
