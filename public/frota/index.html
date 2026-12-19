@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Frota — Barcas Rio</title>
+<style>
+:root{--fundo:#f3ecdf;--papel:#fffaf1;--tinta:#0f2a3a;--suave:#5d6f79;--fio:rgba(15,42,58,.13);--destaque:#0b6e79;--farol:#d9930f;--bom:#2f8f4e}
+@media(prefers-color-scheme:dark){:root{--fundo:#06131f;--papel:#0b1e2e;--tinta:#e9f2f4;--suave:#8ea6b4;--fio:rgba(233,242,244,.12);--destaque:#33c3b4;--farol:#ffc24a;--bom:#6fd08c}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--fundo);color:var(--tinta)}
+main{max-width:860px;margin:0 auto;padding:20px 16px 60px}a{color:var(--destaque)}
+h1{font-size:28px;line-height:1.15;margin:.3em 0}h2{font-size:20px;margin:2em 0 .4em}.sub{color:var(--suave);font-size:14px}nav a{font-size:14px}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.num{background:var(--papel);border:1px solid var(--fio);border-radius:12px;padding:10px 14px}.num b{display:block;font-size:26px;line-height:1.1}.num span{font-size:12px;color:var(--suave)}
+.filtros{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.filtros button{font:inherit;font-size:13px;padding:5px 11px;border-radius:99px;border:1px solid var(--fio);background:var(--papel);color:var(--tinta);cursor:pointer}
+.filtros button[aria-pressed=true]{background:var(--destaque);border-color:var(--destaque);color:var(--papel)}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{background:var(--papel);border:1px solid var(--fio);border-radius:14px;padding:14px 16px}
+.card h3{margin:0;font-size:18px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.classe{font-size:12px;color:var(--suave);font-weight:600;letter-spacing:.03em}
+.agora{font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;white-space:nowrap;background:var(--fio);color:var(--suave)}
+.agora.on{background:color-mix(in srgb,var(--bom) 22%,transparent);color:var(--bom)}
+dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:14px}dt{color:var(--suave)}dd{margin:0;text-align:right}
+.barra{height:6px;border-radius:3px;background:var(--fio);margin:3px 0 0;overflow:hidden}.barra i{display:block;height:100%;background:var(--destaque)}
+.obs{font-size:12.5px;color:var(--suave);margin:10px 0 0}.sem{font-size:12.5px;color:var(--suave);margin:10px 0 0}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--papel);border:1px solid var(--fio);border-radius:12px;overflow:hidden}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--fio)}th{font-size:12px;color:var(--suave);font-weight:600}tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right}small{color:var(--suave)}
+</style></head><body><main>
+<nav><a href="/">← Mapa ao vivo</a> · <a href="/relatorios/">Relatórios</a></nav>
+<h1>A frota das barcas</h1>
+<p class="sub">Ficha de cada embarcação (edital da concessão, Anexo D) e como ela anda de verdade, medido pelo sinal AIS. Histórico de <span id="periodo"></span>, sem os deslocamentos Charitas↔Arariboia (sem passageiros).</p>
+<div class="resumo" id="resumo"></div>
+
+<h2>Embarcações</h2>
+<div class="filtros" id="filtros" role="group" aria-label="Filtrar por classe"></div>
+<div class="grade" id="grade"></div>
+<p><small>Velocidade média = distância percorrida ÷ duração da viagem entre estações, com manobras. Pico = maior velocidade registrada numa viagem. "Agora" vem do sinal AIS ao vivo. Barcas sem viagens medidas ainda não transmitiram na baía de Guanabara no período, ou estão fora de serviço.</small></p>
+
+<h2>Linhas</h2>
+<table><thead><tr><th>Linha</th><th class="n">Distância</th><th class="n">Travessia</th><th class="n">Tempo máx. (edital)</th><th>Classes previstas</th></tr></thead><tbody id="linhas"></tbody></table>
+<p><small>Tempos e distâncias do Anexo I e dos indicadores do edital (SPTA-RJ). Charitas↔Arariboia não é linha: é só reposicionamento.</small></p>
+
+<h2>Por classe</h2>
+<table><thead><tr><th>Classe</th><th class="n">Barcas</th><th class="n">Capacidade</th><th class="n">Vel. média medida</th><th class="n">Vel. máx. da classe</th></tr></thead><tbody id="classes"></tbody></table>
+<p><small>Projeto independente, sem vínculo com a operadora. Ficha técnica: edital da licitação do SPTA-RJ; velocidades medidas: AIS (via AISStream e Open Waters).</small></p>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
+const fmt = (v, u = "") => v == null ? "—" : String(v).replace(".", ",") + u;
+const norm = s => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+const LINHAS = [
+  ["Praça XV – Arariboia", "2,7 mn", "20 min", "22 min", "US2000, HC18, Inace500"],
+  ["Praça XV – Charitas (dias úteis)", "4,4 mn", "24–26 min", "28 min", "MC25, Inace500"],
+  ["Praça XV – Paquetá", "10,7 mn", "~70 min", "60 min", "HC18, Inace500, MC25"],
+  ["Praça XV – Cocotá", "7,4 mn", "~55 min", "50 min", "HC18, MC25"],
+  ["Mangaratiba – Abraão", "13,1 mn", "~80 min", "85–110 min", "Tradicionais"],
+  ["Angra – Abraão", "12,6 mn", "~80 min", "85–110 min", "Tradicionais"],
+];
+let D = null, vivo = new Map(), filtro = "";
+
+function media(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null; }
+function cartao(b) {
+  const c = el("div", null, "card");
+  const h = el("h3"); h.append(b.nome); const ag = el("span", "sem sinal", "agora"); ag.dataset.ais = b.ais; h.append(ag);
+  c.append(h, el("div", b.classe + (b.capacidade ? ` · ${b.capacidade.toLocaleString("pt-BR")} passageiros` : "") + (b.ano ? ` · ${b.ano}` : ""), "classe"));
+  const dl = el("dl");
+  const linha = (k, v) => { dl.append(el("dt", k), el("dd", v)); };
+  if (b.viagens) {
+    linha("Velocidade média", fmt(b.vel_media_nos, " nós"));
+    linha("Pico numa viagem", fmt(b.vel_pico_nos, " nós"));
+    if (b.vmax_classe_nos) linha("Máx. da classe", b.vmax_classe_nos + " nós");
+    linha("Viagens medidas", String(b.viagens));
+    linha("Duração mediana", fmt(b.duracao_mediana_min, " min"));
+    linha("Parada típica no cais", fmt(b.parada_mediana_min, " min"));
+  } else if (b.vmax_classe_nos) linha("Máx. da classe", b.vmax_classe_nos + " nós");
+  c.append(dl);
+  if (b.viagens && b.vel_media_nos != null && b.vmax_classe_nos) {
+    const barra = el("div", null, "barra"); const i = el("i"); i.style.width = Math.min(100, b.vel_media_nos / b.vmax_classe_nos * 100) + "%"; barra.append(i); c.append(barra);
+  }
+  if (b.linhas_observadas.length) {
+    const t = b.linhas_observadas.map(l => `${l.linha} (${l.viagens})`).join(" · ");
+    c.append(el("p", "Linhas feitas: " + t, "obs"));
+  } else c.append(el("p", "Linhas previstas: " + (b.linhas_edital.join(", ") || "—") + ". Sem viagens medidas no período.", "sem"));
+  if (b.obs) c.append(el("p", b.obs, "obs"));
+  return c;
+}
+function desenhar() {
+  const g = $("grade"); g.replaceChildren();
+  D.barcas.filter(b => !filtro || b.classe === filtro).forEach(b => g.append(cartao(b)));
+  pintarAgora();
+}
+function pintarAgora() {
+  document.querySelectorAll(".agora").forEach(e => {
+    const v = vivo.get(norm(e.dataset.ais));
+    if (!v) { e.textContent = "sem sinal"; e.className = "agora"; return; }
+    const p = v.posicao;
+    if (!p) { e.textContent = "sem sinal"; e.className = "agora"; return; }
+    const min = Math.round(p.idade_s / 60);
+    if (min > 30) { e.textContent = min >= 120 ? `visto há ${Math.round(min / 60)} h` : `visto há ${min} min`; e.className = "agora"; return; }
+    e.textContent = p.estacao ? `atracada · ${p.estacao}` : `${String(p.vel).replace(".", ",")} nós agora`;
+    e.className = "agora on";
+  });
+}
+function iniciar(d) {
+  D = d; $("periodo").textContent = d.periodo;
+  const comViagem = d.barcas.filter(b => b.viagens);
+  const total = comViagem.reduce((a, b) => a + b.viagens, 0);
+  const vm = comViagem.reduce((a, b) => a + b.vel_media_nos * b.viagens, 0) / total;
+  const pico = Math.max(...comViagem.map(b => b.vel_pico_nos));
+  const r = $("resumo");
+  [[d.barcas.length, "embarcações na ficha"], [total, "viagens medidas"], [fmt(Math.round(vm * 10) / 10, " nós"), "velocidade média"], [fmt(pico, " nós"), "maior pico numa viagem"]]
+    .forEach(([n, t]) => { const x = el("div", null, "num"); x.append(el("b", String(n)), el("span", t)); r.append(x); });
+  const classes = [...new Set(d.barcas.map(b => b.classe))];
+  const f = $("filtros");
+  ["", ...classes].forEach(c => { const b = el("button", c || "Todas"); b.type = "button"; b.dataset.c = c; b.setAttribute("aria-pressed", String(c === filtro)); f.append(b); });
+  f.addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; filtro = b.dataset.c; f.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); desenhar(); });
+  const tl = $("linhas"); LINHAS.forEach(l => { const tr = el("tr"); l.forEach((v, i) => tr.append(el("td", v, i > 0 && i < 4 ? "n" : null))); tl.append(tr); });
+  const tc = $("classes");
+  classes.forEach(c => {
+    const bs = d.barcas.filter(b => b.classe === c), v = bs.filter(b => b.viagens);
+    const tot = v.reduce((a, b) => a + b.viagens, 0);
+    const vel = tot ? v.reduce((a, b) => a + b.vel_media_nos * b.viagens, 0) / tot : null;
+    const caps = [...new Set(bs.map(b => b.capacidade).filter(Boolean))].join(" / ");
+    const tr = el("tr");
+    [c, String(bs.length), caps || "—", vel == null ? "—" : fmt(Math.round(vel * 10) / 10, " nós"), bs[0].vmax_classe_nos ? bs[0].vmax_classe_nos + " nós" : "—"]
+      .forEach((x, i) => tr.append(el("td", x, i ? "n" : null)));
+    tc.append(tr);
+  });
+  desenhar();
+}
+async function carregarVivo() {
+  try {
+    const r = await fetch("/estado", { cache: "no-store" }); if (!r.ok) return;
+    const e = await r.json(); vivo = new Map(e.embarcacoes.filter(x => x.barca).map(x => [norm(x.nome), x])); pintarAgora();
+  } catch (_) {}
+}
+fetch("frota.json").then(r => r.json()).then(d => { iniciar(d); carregarVivo(); setInterval(carregarVivo, 30000); })
+  .catch(() => { $("grade").textContent = "Não consegui carregar os dados da frota."; });
+</script></body></html>
