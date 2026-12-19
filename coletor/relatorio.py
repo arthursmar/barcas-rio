@@ -15,6 +15,7 @@ BRASILIA = timezone(timedelta(hours=-3))
 MIN_DURACAO_MIN = 8        # como no CSV público: viagens mais curtas não são confiáveis
 MAX_VELOCIDADE_NOS = 30
 MIN_POSICOES = 4
+ROMANOS = {"I", "II", "III", "IV", "V"}
 PARADA_MIN, PARADA_MAX = 1, 60  # minutos; paradas maiores são noite/manutenção
 
 
@@ -42,7 +43,7 @@ def gerar(posicoes, nomes):
         nome = nomes.get(mmsi)
         if not nome:
             continue
-        nome = nome.title()
+        nome = " ".join(w if w in ROMANOS else w.title() for w in nome.split())
         seg = previsao.Segmentador(mmsi)
         parada = None  # [estação, primeiro ts, último ts]
         for p in pontos:
