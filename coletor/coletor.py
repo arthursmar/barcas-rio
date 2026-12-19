@@ -47,6 +47,7 @@ import informadas
 import nuvem
 import painel
 import previsao
+import relatorio
 
 SEMENTE = Path(__file__).resolve().with_name("semente.db")
 APRENDER = Path(__file__).resolve().with_name("aprender.py")
@@ -204,6 +205,24 @@ def rotina_de_aprendizado(n, tracker, pasta):
         espera = espera_ate_aprender(time.time()) + 60
 
 
+RELATORIO_A_CADA_S = 6 * 3600
+
+
+def relatorio_agora(n):
+    """Recalcula viagens e paradas do histórico inteiro e publica para o site."""
+    linhas = n.ler_historico(0)
+    dados = relatorio.gerar(linhas, base.KNOWN_MMSI)
+    n.publicar_relatorio(dados)
+    nuvem.avisar(f"relatório: {len(dados['t'])} viagens e {len(dados['p'])} paradas publicadas")
+
+
+def rotina_do_relatorio(n):
+    espera = 120  # logo depois da partida, para o site nunca ficar muito defasado
+    while not n.parar.wait(espera):
+        n._tentar("relatório", lambda: relatorio_agora(n))
+        espera = RELATORIO_A_CADA_S
+
+
 def main():
     chave, motivo = chaves.validar(variavel("AISSTREAM_API_KEY"))
     if motivo:
@@ -248,6 +267,7 @@ def main():
         tracker = painel.PainelTracker()
         threading.Thread(target=rotina_de_aprendizado, args=(n, tracker, os.getcwd()),
                          daemon=True).start()
+        threading.Thread(target=rotina_do_relatorio, args=(n,), daemon=True).start()
         tracker.historico.ao_gravar = n.enfileirar
         salvar_local = tracker.save_mmsi
 
