@@ -58,6 +58,8 @@ TIPOS_MENSAGEM = list(TIPOS_POSICAO) + ["ShipStaticData", "StaticDataReport"]
 
 PONTOS_TRILHA = 240
 DISTANCIA_MINIMA_TRILHA_M = 15
+# Conexão aberta sem nenhuma mensagem por tanto tempo é considerada travada: reconecta.
+SILENCIO_MAXIMO_S = 10 * 60
 BURACO_TRILHA_S = 600      # sem sinal por mais que isso, a trilha é interrompida
 HORAS_DE_TRILHA = 6        # ao restaurar do histórico
 # O mapa desenha só a viagem mais recente de cada embarcação.
@@ -493,7 +495,14 @@ async def ouvir(painel, assinatura):
                 conectado_em = time.monotonic()
                 painel.estado("conectado")
                 painel.tracker.salvar_mapa()
-                async for bruto in ws:
+                while True:
+                    try:
+                        bruto = await asyncio.wait_for(ws.recv(), SILENCIO_MAXIMO_S)
+                    except websockets.ConnectionClosedOK:
+                        break
+                    except asyncio.TimeoutError:
+                        raise asyncio.TimeoutError(
+                            f"sem mensagens do AISStream há {SILENCIO_MAXIMO_S // 60} min")
                     msg = json.loads(bruto)
                     if "error" in msg:
                         painel.estado("erro", str(msg["error"]))
