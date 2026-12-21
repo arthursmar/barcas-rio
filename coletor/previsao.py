@@ -86,6 +86,11 @@ def ligacao_possivel(origem, destino):
 # Divisão do histórico em viagens
 INTERVALO_MAX_S = 900           # buraco maior que isso invalida a viagem
 INTERVALO_MAX_CHEGADA_S = 240   # idem, logo antes da chegada (hora imprecisa)
+# Em Paquetá o sinal chega de ~5 em 5 min (medido em 20/12 com o Open Waters: pausas
+# de 300 a 350 s). Com 240 s, todas as chegadas lá eram descartadas: 2 viagens de
+# ida contra 16 de volta. Acima de INTERVALO_MAX_CHEGADA_S a hora da chegada é
+# projetada pela distância e velocidade, como nas travessias.
+INTERVALO_MAX_CHEGADA_POR_ESTACAO_S = {"Paquetá": 420}
 DURACAO_MAX_S = 3 * 3600
 VELOCIDADE_MAX_MS = 30          # salto mais rápido que isso é erro de posição
 # Travessia sem o caminho completo: acima deste tempo a barca pode ter parado em
@@ -324,10 +329,15 @@ class Segmentador:
             return None
         viagem = None
         # Ligação impossível indica uma parada que ficou sem sinal: não é viagem.
+        limite = INTERVALO_MAX_CHEGADA_POR_ESTACAO_S.get(estacao, INTERVALO_MAX_CHEGADA_S)
         if (self.origem and estacao != self.origem
                 and ligacao_possivel(self.origem, estacao)
-                and p.ts - self.trecho[-1].ts <= INTERVALO_MAX_CHEGADA_S):
-            viagem = Viagem(self.mmsi, self.origem, estacao, self.trecho + [p])
+                and p.ts - self.trecho[-1].ts <= limite):
+            chegada = p
+            if p.ts - self.trecho[-1].ts > INTERVALO_MAX_CHEGADA_S:
+                ts = chegada_projetada(estacao, self.trecho[-1], p, velocidade_ms(self.trecho))
+                chegada = p._replace(ts=ts)
+            viagem = Viagem(self.mmsi, self.origem, estacao, self.trecho + [chegada])
         self.origem, self.trecho = estacao, [p]
         return viagem
 

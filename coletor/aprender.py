@@ -49,7 +49,7 @@ def carregar(pasta):
 
 
 def medir(viagens, ultimas=VIAGENS_MEDIDAS):
-    """[(chegada, acertou, destino certo, chegada dentro da faixa ou None)]."""
+    """[(chegada, acertou, destino certo, chegada dentro da faixa ou None, (barca, origem, destino))]."""
     linhas = []
     for i in range(max(0, len(viagens) - ultimas), len(viagens)):
         v = viagens[i]
@@ -64,19 +64,38 @@ def medir(viagens, ultimas=VIAGENS_MEDIDAS):
             faixa = None
             if certo and r.get("chegada_min") is not None:
                 faixa = r["chegada_min"] <= chegada <= r["chegada_max"]
-            linhas.append((chegada, certo and erro <= acerto.TOLERANCIA_MIN, certo, faixa))
+            linhas.append((chegada, certo and erro <= acerto.TOLERANCIA_MIN, certo, faixa,
+                           (v.mmsi, v.origem, v.destino)))
     return linhas
+
+
+def _por_viagem(linhas):
+    """Acerto médio das viagens: cada viagem vale o mesmo, curta ou longa.
+
+    Uma viagem de Paquetá (60 min) gera ~3x mais previsões que uma de Arariboia
+    (18 min) e, contada por previsão, puxa o número geral para si."""
+    viagens = {}
+    for chegada, acertou, *_, viagem in linhas:
+        viagens.setdefault((chegada, viagem), []).append(acertou)
+    if not viagens:
+        return None
+    return round(100 * sum(sum(a) / len(a) for a in viagens.values()) / len(viagens), 1)
 
 
 def resumir(linhas):
     if not linhas:
         return None
-    faixas = [f for *_, f in linhas if f is not None]
+    faixas = [f for _, _, _, f, _ in linhas if f is not None]
+    sem_paqueta = [l for l in linhas if "Paquetá" not in l[4][1:]]
     return {
         "previsoes": len(linhas),
-        "acerto_pct": round(100 * sum(a for _, a, _, _ in linhas) / len(linhas), 1),
-        "destino_pct": round(100 * sum(d for _, _, d, _ in linhas) / len(linhas), 1),
+        "acerto_pct": round(100 * sum(l[1] for l in linhas) / len(linhas), 1),
+        "destino_pct": round(100 * sum(l[2] for l in linhas) / len(linhas), 1),
         "faixa_pct": round(100 * sum(faixas) / len(faixas), 1) if faixas else None,
+        "acerto_por_viagem_pct": _por_viagem(linhas),
+        # Sem Paquetá, para comparar com os dias anteriores a 19/12.
+        "acerto_sem_paqueta_pct": (round(100 * sum(l[1] for l in sem_paqueta) / len(sem_paqueta), 1)
+                                   if sem_paqueta else None),
     }
 
 

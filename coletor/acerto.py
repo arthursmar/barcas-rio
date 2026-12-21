@@ -88,6 +88,10 @@ class Placar:
             "viagens": sum(bool(p) for _, p in self.medidas.values()),
             "pendentes": pendentes,
             "geral": resumir(todas),
+            # Viagens de Paquetá (60 min, ~3x mais previsões) fora, para comparar
+            # com os dias anteriores a 19/12.
+            "sem_paqueta": resumir([p for rota, previsoes in self.medidas.values()
+                                    if "Paquetá" not in rota for p in previsoes]),
             "historico": resumir([p for p in todas if p[0] == "histórico"]),
             "distancia": resumir([p for p in todas if p[0] == "distância"]),
             "rotas": por_rota,
