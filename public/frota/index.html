@@ -25,7 +25,7 @@ dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font
 .obs{font-size:12.5px;color:var(--suave);margin:10px 0 0}.sem{font-size:12.5px;color:var(--suave);margin:10px 0 0}
 table{width:100%;border-collapse:collapse;font-size:14px;background:var(--papel);border:1px solid var(--fio);border-radius:12px;overflow:hidden}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--fio)}th{font-size:12px;color:var(--suave);font-weight:600}tr:last-child td{border-bottom:0}
-td.n,th.n{text-align:right}.est{font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;background:color-mix(in srgb,var(--farol) 25%,transparent);color:var(--farol);vertical-align:middle}small{color:var(--suave)}
+td.n,th.n{text-align:right}.rolar{overflow-x:auto}.est{font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;background:color-mix(in srgb,var(--farol) 25%,transparent);color:var(--farol);vertical-align:middle}small{color:var(--suave)}
 </style></head><body><main>
 <nav><a href="/">← Mapa ao vivo</a> · <a href="/relatorios/">Relatórios</a></nav>
 <h1>A frota das barcas</h1>
@@ -47,8 +47,8 @@ td.n,th.n{text-align:right}.est{font-size:11px;font-weight:700;padding:1px 8px;b
 <p><small><b>Dado do edital:</b> o valor de referência da milha náutica navegada é <b>R$ 1.446,40</b> (Anexo T, demonstrativo de formação de preço: R$ 32.491.468,69 de serviços por mês ÷ 22.463,7 milhas previstas por mês; valor de preço-base, com IPCA até 04/2024; a milha vencedora sai da licitação e é reajustada pelo Anexo K). A divisão por grupo de custo é minha conta sobre o mesmo demonstrativo: cada grupo mensal ÷ 22.463,7 milhas.</small></p>
 
 <h2>Estimativa de custo por travessia <span class="est">estimativa</span></h2>
-<table><thead><tr><th>Linha</th><th class="n">Estado paga (R$)</th><th class="n">Diesel gasto (L)</th><th class="n">Diesel (R$)</th></tr></thead><tbody id="custos"></tbody></table>
-<p><small><b>Estimativa minha, não é dado do edital.</b> Premissas: (1) <i>Estado paga</i> = R$ 1.446,40 × distância da linha, por viagem de ida ou de volta. (2) <i>Diesel</i> = consumo da classe (L/h, estudo UFRJ) × tempo típico da travessia, com o motor no consumo médio o tempo todo (na prática varia com a velocidade e a manobra). A faixa vai da classe que menos gasta à que mais gasta entre as previstas para a linha. (3) Preço do diesel R$ 5,92/L, que é o do demonstrativo (R$ 5.701.909,08 ÷ 963.160 L por mês). (4) Fica de fora tudo o que não é combustível: tripulação, manutenção, seguro, impostos e lucro. Por isso o diesel é só uma parte do que o estado paga (em média R$ 253,80 de cada R$ 1.446,40 da milha, 17,5%). Valores em preços do edital (2024), sem reajuste.</small></p>
+<div class="rolar"><table><thead><tr><th>Linha</th><th class="n">Estado paga (R$)</th><th class="n">Diesel gasto (L)</th><th class="n">Diesel (R$)</th><th class="n">Mão de obra (R$)</th><th class="n">Manutenção (R$)</th><th class="n">Outras despesas (R$)</th><th class="n">Adm., margem e impostos (R$)</th></tr></thead><tbody id="custos"></tbody></table></div>
+<p><small><b>Estimativa minha, não é dado do edital.</b> Premissas: (1) <i>Estado paga</i> = R$ 1.446,40 × distância da linha, por viagem de ida ou de volta. (2) <i>Diesel</i> = consumo da classe (L/h, estudo UFRJ) × tempo típico da travessia, com o motor no consumo médio o tempo todo (na prática varia com a velocidade e a manobra). A faixa vai da classe que menos gasta à que mais gasta entre as previstas para a linha. (3) Preço do diesel R$ 5,92/L, que é o do demonstrativo (R$ 5.701.909,08 ÷ 963.160 L por mês). (4) Mão de obra, manutenção, outras despesas e administração/margem/impostos são o rateio por milha do demonstrativo do edital (valor mensal de cada grupo ÷ 22.463,7 milhas × milhas da linha), o mesmo para qualquer barca: não separa uma classe da outra nem a tripulação de cada barca. <i>Mão de obra</i> inclui tripulação, estaleiro, estações, centro de controle, operações náuticas, planejamento e TI (830 postos). <i>Outras despesas</i> = custos diversos (segurança, limpeza, ar-condicionado, qualidade do ar, resíduos, energia, seguros…) + afretamento. O diesel do rateio do edital é a média de R$ 258,31 por milha; na coluna Diesel uso o consumo da classe, por isso o total das colunas não bate exatamente com a milha. Valores em preços do edital (2024), sem reajuste.</small></p>
 
 <h2>Por classe</h2>
 <table><thead><tr><th>Classe</th><th class="n">Barcas</th><th class="n">Capacidade</th><th class="n">Vel. média medida</th><th class="n">Vel. máx. da classe (prova)</th><th class="n">Consumo (L/h)</th></tr></thead><tbody id="classes"></tbody></table>
@@ -165,7 +165,8 @@ function iniciar(d) {
   GRUPOS.forEach(([n, v]) => { const tr = el("tr"); const pm = v / MILHAS_MES; [n, "R$ " + pm.toFixed(2).replace(".", ","), (v / tot * 100).toFixed(1).replace(".", ",") + "%"].forEach((x, i) => tr.append(el("td", x, i ? "n" : null))); $("milhaparte").append(tr); });
   CUSTOS.forEach(([n, mi, min, cs]) => {
     const l = cs.map(c => c * min / 60), lo = Math.min(...l), hi = Math.max(...l), f = (a, b) => Math.round(a) === Math.round(b) ? br(a) : br(a) + " a " + br(b);
-    const tr = el("tr"); [n + " (" + String(mi).replace(".", ",") + " mn)", rs(MILHA * mi), f(lo, hi), "R$ " + f(lo * PRECO_DIESEL, hi * PRECO_DIESEL)].forEach((x, i) => tr.append(el("td", x, i ? "n" : null))); $("custos").append(tr);
+    const g = k => rs(GRUPOS.filter(x => k.includes(x[0])).reduce((a, x) => a + x[1], 0) / MILHAS_MES * mi);
+    const tr = el("tr"); [n + " (" + String(mi).replace(".", ",") + " mn)", rs(MILHA * mi), f(lo, hi), "R$ " + f(lo * PRECO_DIESEL, hi * PRECO_DIESEL), g(["Mão de obra"]), g(["Manutenção"]), g(["Custos diversos (seguro, limpeza, energia…)", "Afretamento"]), g(["Administração, contingência, margem e custo financeiro", "Impostos e taxas"])].forEach((x, i) => tr.append(el("td", x, i ? "n" : null))); $("custos").append(tr);
   });
   desenhar();
 }
