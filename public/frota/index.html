@@ -25,7 +25,7 @@ dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font
 .obs{font-size:12.5px;color:var(--suave);margin:10px 0 0}.sem{font-size:12.5px;color:var(--suave);margin:10px 0 0}
 table{width:100%;border-collapse:collapse;font-size:14px;background:var(--papel);border:1px solid var(--fio);border-radius:12px;overflow:hidden}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--fio)}th{font-size:12px;color:var(--suave);font-weight:600}tr:last-child td{border-bottom:0}
-td.n,th.n{text-align:right}small{color:var(--suave)}
+td.n,th.n{text-align:right}.est{font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;background:color-mix(in srgb,var(--farol) 25%,transparent);color:var(--farol);vertical-align:middle}small{color:var(--suave)}
 </style></head><body><main>
 <nav><a href="/">← Mapa ao vivo</a> · <a href="/relatorios/">Relatórios</a></nav>
 <h1>A frota das barcas</h1>
@@ -38,12 +38,21 @@ td.n,th.n{text-align:right}small{color:var(--suave)}
 <p><small>A máxima da classe é a de projeto ou de prova de mar (MC-25: 28 nós, 25 em serviço). Velocidade média = distância percorrida ÷ duração da viagem entre estações, com manobras. Pico = maior velocidade registrada numa viagem. "Agora" vem do sinal AIS ao vivo. Barcas sem viagens medidas ainda não transmitiram na baía de Guanabara no período, ou estão fora de serviço.</small></p>
 
 <h2>Linhas</h2>
-<table><thead><tr><th>Linha</th><th class="n">Distância</th><th class="n">Travessia</th><th class="n">Tempo máx. (edital)</th><th>Classes previstas</th></tr></thead><tbody id="linhas"></tbody></table>
+<table><thead><tr><th>Linha</th><th class="n">Distância</th><th class="n">Travessia</th><th class="n">Tempo máx. (edital)</th><th>Classes previstas</th><th>Consumo de diesel (L/h por classe)</th><th class="n">Diesel previsto (L/ano)</th></tr></thead><tbody id="linhas"></tbody></table>
 <p><small>Tempos e distâncias do Anexo I e dos indicadores do edital (SPTA-RJ). Charitas↔Arariboia não é linha: é só reposicionamento.</small></p>
 
+<h2>Quanto o estado paga: a milha náutica</h2>
+<div class="resumo" id="milha"></div>
+<table><thead><tr><th>Em que a milha é gasta (valor do edital)</th><th class="n">R$ por milha</th><th class="n">Parte</th></tr></thead><tbody id="milhaparte"></tbody></table>
+<p><small><b>Dado do edital:</b> o valor de referência da milha náutica navegada é <b>R$ 1.446,40</b> (Anexo T, demonstrativo de formação de preço: R$ 32.491.468,69 de serviços por mês ÷ 22.463,7 milhas previstas por mês; valor de preço-base, com IPCA até 04/2024; a milha vencedora sai da licitação e é reajustada pelo Anexo K). A divisão por grupo de custo é minha conta sobre o mesmo demonstrativo: cada grupo mensal ÷ 22.463,7 milhas.</small></p>
+
+<h2>Estimativa de custo por travessia <span class="est">estimativa</span></h2>
+<table><thead><tr><th>Linha</th><th class="n">Estado paga (R$)</th><th class="n">Diesel gasto (L)</th><th class="n">Diesel (R$)</th></tr></thead><tbody id="custos"></tbody></table>
+<p><small><b>Estimativa minha, não é dado do edital.</b> Premissas: (1) <i>Estado paga</i> = R$ 1.446,40 × distância da linha, por viagem de ida ou de volta. (2) <i>Diesel</i> = consumo da classe (L/h, estudo UFRJ) × tempo típico da travessia, com o motor no consumo médio o tempo todo (na prática varia com a velocidade e a manobra). A faixa vai da classe que menos gasta à que mais gasta entre as previstas para a linha. (3) Preço do diesel R$ 5,92/L, que é o do demonstrativo (R$ 5.701.909,08 ÷ 963.160 L por mês). (4) Fica de fora tudo o que não é combustível: tripulação, manutenção, seguro, impostos e lucro. Por isso o diesel é só uma parte do que o estado paga (em média R$ 253,80 de cada R$ 1.446,40 da milha, 17,5%). Valores em preços do edital (2024), sem reajuste.</small></p>
+
 <h2>Por classe</h2>
-<table><thead><tr><th>Classe</th><th class="n">Barcas</th><th class="n">Capacidade</th><th class="n">Vel. média medida</th><th class="n">Vel. máx. da classe (prova)</th></tr></thead><tbody id="classes"></tbody></table>
-<p><small>Projeto independente, sem vínculo com a operadora. Ficha técnica: edital da licitação do SPTA-RJ; velocidades medidas: AIS (via AISStream e Open Waters).</small></p>
+<table><thead><tr><th>Classe</th><th class="n">Barcas</th><th class="n">Capacidade</th><th class="n">Vel. média medida</th><th class="n">Vel. máx. da classe (prova)</th><th class="n">Consumo (L/h)</th></tr></thead><tbody id="classes"></tbody></table>
+<p><small>Projeto independente, sem vínculo com a operadora. Ficha técnica: edital da licitação do SPTA-RJ; consumo de diesel: estudo da UFRJ (Produto 7) na planilha orçamentária do edital (por classe; a Itaipu é Tradicional 1000, 77,9 L/h); diesel previsto por linha: mesma planilha, litros por ano; ano de construção: ficha técnica das embarcações (Anexo VII e Anexo T; a data de incorporação à frota não consta nos arquivos do edital); velocidades medidas: AIS (via AISStream e Open Waters).</small></p>
 </main>
 <script>
 "use strict";
@@ -52,22 +61,37 @@ const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt !
 const fmt = (v, u = "") => v == null ? "—" : String(v).replace(".", ",") + u;
 const norm = s => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
 const LINHAS = [
-  ["Praça XV – Arariboia", "2,7 mn", "20 min", "22 min", "US2000, HC18, Inace500"],
-  ["Praça XV – Charitas (dias úteis)", "4,4 mn", "24–26 min", "28 min", "MC25, Inace500"],
-  ["Praça XV – Paquetá", "10,7 mn", "~70 min", "60 min", "HC18, Inace500, MC25"],
-  ["Praça XV – Cocotá", "7,4 mn", "~55 min", "50 min", "HC18, MC25"],
-  ["Mangaratiba – Abraão", "13,1 mn", "~80 min", "85–110 min", "Tradicionais"],
-  ["Angra – Abraão", "12,6 mn", "~80 min", "85–110 min", "Tradicionais"],
+  ["Praça XV – Arariboia", "2,7 mn", "20 min", "22 min", "US2000, HC18, Inace500", "US2000 284,7 · HC18 112,7 · Inace500 218,5", "5.808.828"],
+  ["Praça XV – Charitas (dias úteis)", "4,4 mn", "24–26 min", "28 min", "MC25, Inace500", "MC25 155,7 · Inace500 218,5", "1.898.883"],
+  ["Praça XV – Paquetá", "10,7 mn", "~70 min", "60 min", "HC18, Inace500, MC25", "HC18 112,7 · Inace500 218,5 · MC25 155,7", "2.638.867"],
+  ["Praça XV – Cocotá", "7,4 mn", "~55 min", "50 min", "HC18, MC25", "HC18 112,7 · MC25 155,7", "347.534"],
+  ["Mangaratiba – Abraão", "13,1 mn", "~80 min", "85–110 min", "Tradicionais", "Trad. 500 70,9 · Trad. 1000 77,9", "431.906"],
+  ["Angra – Abraão", "12,6 mn", "~80 min", "85–110 min", "Tradicionais", "Trad. 500 70,9 · Trad. 1000 77,9", "431.906"],
 ];
+const MILHA = 1446.40, PRECO_DIESEL = 5701909.08 / 963160.3178, MILHAS_MES = 22463.7;
+const GRUPOS = [["Mão de obra", 7666064.30], ["Manutenção", 5305300.03], ["Diesel e lubrificante", 5802621.58], ["Custos diversos (seguro, limpeza, energia…)", 3536403.57], ["Afretamento", 119501.82], ["Administração, contingência, margem e custo financeiro", 5293454.35], ["Impostos e taxas", 4768123.03]];
+// linha, milhas, minutos da travessia, consumos L/h das classes previstas
+const CUSTOS = [
+  ["Praça XV – Arariboia", 2.7, 20, [284.69, 112.714, 218.456]],
+  ["Praça XV – Charitas", 4.4, 25, [155.708, 218.456]],
+  ["Praça XV – Paquetá", 10.7, 70, [112.714, 218.456, 155.708]],
+  ["Praça XV – Cocotá", 7.4, 55, [112.714, 155.708]],
+  ["Mangaratiba – Abraão", 13.1, 80, [70.882, 77.854]],
+  ["Angra – Abraão", 12.6, 80, [70.882, 77.854]],
+];
+const CONSUMO_CLASSE = { US2000: 284.69, HC18: 112.714, Inace500: 218.456, MC25: 155.708, Tradicional: "70,9 / 77,9" };
 let D = null, vivo = new Map(), filtro = "";
 
 function media(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null; }
 function cartao(b) {
   const c = el("div", null, "card");
   const h = el("h3"); h.append(b.nome); const ag = el("span", "sem sinal", "agora"); ag.dataset.ais = b.ais; h.append(ag);
-  c.append(h, el("div", b.classe + (b.capacidade ? ` · ${b.capacidade.toLocaleString("pt-BR")} passageiros` : "") + (b.ano ? ` · ${b.ano}` : ""), "classe"));
+  c.append(h, el("div", b.classe + (b.capacidade ? ` · ${b.capacidade.toLocaleString("pt-BR")} passageiros` : ""), "classe"));
   const dl = el("dl");
   const linha = (k, v) => { dl.append(el("dt", k), el("dd", v)); };
+  linha("Ano de construção", b.ano ? String(b.ano) : "—");
+  linha("Consumo de diesel", b.consumo_lh ? fmt(b.consumo_lh, " L/h") : "—");
+  if (b.consumo_lh) linha("Diesel por hora (estimativa)", "R$ " + Math.round(b.consumo_lh * PRECO_DIESEL).toLocaleString("pt-BR"));
   if (b.viagens) {
     linha("Velocidade média", fmt(b.vel_media_nos, " nós"));
     linha("Pico numa viagem", fmt(b.vel_pico_nos, " nós"));
@@ -121,7 +145,7 @@ function iniciar(d) {
   const f = $("filtros");
   ["", ...classes].forEach(c => { const b = el("button", c || "Todas"); b.type = "button"; b.dataset.c = c; b.setAttribute("aria-pressed", String(c === filtro)); f.append(b); });
   f.addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; filtro = b.dataset.c; f.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); desenhar(); });
-  const tl = $("linhas"); LINHAS.forEach(l => { const tr = el("tr"); l.forEach((v, i) => tr.append(el("td", v, i > 0 && i < 4 ? "n" : null))); tl.append(tr); });
+  const tl = $("linhas"); LINHAS.forEach(l => { const tr = el("tr"); l.forEach((v, i) => tr.append(el("td", v, (i > 0 && i < 4) || i === 6 ? "n" : null))); tl.append(tr); });
   const tc = $("classes");
   classes.forEach(c => {
     const bs = d.barcas.filter(b => b.classe === c), v = bs.filter(b => b.viagens);
@@ -129,9 +153,19 @@ function iniciar(d) {
     const vel = tot ? v.reduce((a, b) => a + b.vel_media_nos * b.viagens, 0) / tot : null;
     const caps = [...new Set(bs.map(b => b.capacidade).filter(Boolean))].join(" / ");
     const tr = el("tr");
-    [c, String(bs.length), caps || "—", vel == null ? "—" : fmt(Math.round(vel * 10) / 10, " nós"), bs[0].vmax_classe_nos ? bs[0].vmax_classe_nos + " nós" : "—"]
+    [c, String(bs.length), caps || "—", vel == null ? "—" : fmt(Math.round(vel * 10) / 10, " nós"), bs[0].vmax_classe_nos ? bs[0].vmax_classe_nos + " nós" : "—", CONSUMO_CLASSE[c] == null ? "—" : fmt(CONSUMO_CLASSE[c], "")]
       .forEach((x, i) => tr.append(el("td", x, i ? "n" : null)));
     tc.append(tr);
+  });
+  const rs = v => "R$ " + Math.round(v).toLocaleString("pt-BR"), br = v => Math.round(v).toLocaleString("pt-BR");
+  const m = $("milha");
+  [["R$ " + MILHA.toFixed(2).replace(".", ","), "o estado paga por milha navegada (edital)"], [br(MILHAS_MES), "milhas previstas por mês"], ["R$ 32,5 mi", "serviços por mês (preço-base)"]]
+    .forEach(([n, tx]) => { const x = el("div", null, "num"); x.append(el("b", n), el("span", tx)); m.append(x); });
+  const tot = GRUPOS.reduce((a, g) => a + g[1], 0);
+  GRUPOS.forEach(([n, v]) => { const tr = el("tr"); const pm = v / MILHAS_MES; [n, "R$ " + pm.toFixed(2).replace(".", ","), (v / tot * 100).toFixed(1).replace(".", ",") + "%"].forEach((x, i) => tr.append(el("td", x, i ? "n" : null))); $("milhaparte").append(tr); });
+  CUSTOS.forEach(([n, mi, min, cs]) => {
+    const l = cs.map(c => c * min / 60), lo = Math.min(...l), hi = Math.max(...l), f = (a, b) => Math.round(a) === Math.round(b) ? br(a) : br(a) + " a " + br(b);
+    const tr = el("tr"); [n + " (" + String(mi).replace(".", ",") + " mn)", rs(MILHA * mi), f(lo, hi), "R$ " + f(lo * PRECO_DIESEL, hi * PRECO_DIESEL)].forEach((x, i) => tr.append(el("td", x, i ? "n" : null))); $("custos").append(tr);
   });
   desenhar();
 }

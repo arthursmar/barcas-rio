@@ -9,17 +9,24 @@ from collections import Counter
 
 # Ficha das barcas: Anexo D do edital (SPTA-RJ) e fichas da UFRJ (Produto 6).
 CLASSES = {
-    "US2000": {"capacidade": 2000, "vmax_classe_nos": 18, "construtor": "Estaleiro AFAI (China)",
+    "US2000": {"consumo_lh": 284.69, "capacidade": 2000, "vmax_classe_nos": 18, "construtor": "Estaleiro AFAI (China)",
                "linhas_edital": ["Praça XV – Arariboia"], "obs": "Dois conveses, climatizada. Só opera na Arariboia."},
-    "HC18": {"capacidade": 1300, "vmax_classe_nos": 18, "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
+    "HC18": {"consumo_lh": 112.714, "capacidade": 1300, "vmax_classe_nos": 18, "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
              "linhas_edital": ["Arariboia", "Paquetá", "Cocotá"], "obs": "Dois conveses."},
-    "Inace500": {"capacidade": 500, "vmax_classe_nos": 18, "construtor": "INACE (Ceará)",
+    "Inace500": {"consumo_lh": 218.456, "capacidade": 500, "vmax_classe_nos": 18, "construtor": "INACE (Ceará)",
                  "linhas_edital": ["Arariboia", "Paquetá", "Charitas"], "obs": "Um convés."},
-    "MC25": {"capacidade": 237, "vmax_classe_nos": 28, "vserv_classe_nos": 25, "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
+    "MC25": {"consumo_lh": 155.708, "capacidade": 237, "vmax_classe_nos": 28, "vserv_classe_nos": 25, "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
              "linhas_edital": ["Charitas", "Paquetá", "Cocotá", "Arariboia (se preciso)"], "obs": "Catamarã rápido (CityCat 29, Rodriquez, 2005). 28 nós é o de prova de mar (Apolo I fez 28,1); 25 é a velocidade de serviço. É a classe da linha Charitas."},
-    "Tradicional": {"capacidade": 500, "vmax_classe_nos": 12, "construtor": "Maclaren (500) / Higgins (1000)",
+    "Tradicional": {"consumo_lh": 70.882, "capacidade": 500, "vmax_classe_nos": 12, "construtor": "Maclaren (500) / Higgins (1000)",
                     "linhas_edital": ["Mangaratiba – Abraão", "Angra – Abraão"], "obs": "Divisão Sul (Baía da Ilha Grande)."},
 }
+# Consumo de diesel em litros/hora por classe: aba "Consumo de combustível" do Anexo VII (planilha orçamentária),
+# fonte "Estudo UFRJ (Produto 7)". Tradicional 1000 (só a Itaipu) = 77,854; Tradicional 500 = 70,882.
+# Ano de construção de cada barca: ficha técnica das embarcações (Anexo VII, aba "Ficha técnica", e Anexo T).
+# Data de incorporação à frota não consta nos arquivos do edital.
+ANO = {"CORCOVADO": 2015, "PAO DE ACUCAR": 2014, "ITACOATIARA": 2015, "GAVEA": 2006, "INGA II": 2006, "URCA III": 2007,
+       "NEVES V": 2008, "ILHA GRANDE": 2015, "ANGRA DOS REIS": 2015, "APOLO 1": 2005, "NETUNO": 2005, "ZEUS I": 2004,
+       "CHARITAS": 1986, "BRIZAMAR": 1986, "ITAIPU": 1951, "HARPIA": 2003}
 FROTA = [  # nome no AIS, nome de exibição, classe, extra
     ("CORCOVADO", "Corcovado", "US2000", {}), ("PAO DE ACUCAR", "Pão de Açúcar", "US2000", {}),
     ("ITACOATIARA", "Itacoatiara", "US2000", {}),
@@ -29,7 +36,7 @@ FROTA = [  # nome no AIS, nome de exibição, classe, extra
     ("APOLO 1", "Apolo I", "MC25", {}), ("ZEUS I", "Zeus I", "MC25", {}), ("NETUNO", "Netuno I", "MC25", {}),
     ("CHARITAS", "Charitas", "Tradicional", {"ano": 1986, "obs": "Construída em 1986. No AIS faz Cocotá nos dias úteis."}),
     ("BRIZAMAR", "Brizamar", "Tradicional", {"ano": 1986}),
-    ("ITAIPU", "Itaipu", "Tradicional", {"ano": 1951, "capacidade": 1000, "obs": "Construída em 1951, a mais antiga da frota."}),
+    ("ITAIPU", "Itaipu", "Tradicional", {"consumo_lh": 77.854, "ano": 1951, "capacidade": 1000, "obs": "Construída em 1951, a mais antiga da frota."}),
     ("HARPIA", "Harpia", None, {"classe_nome": "Reserva", "obs": "Reserva da linha Charitas; no AIS faz Arariboia e Charitas."}),
 ]
 
@@ -57,7 +64,7 @@ def main(viagens_csv, resumo_csv):
         r = resumo.get(ais, {})
         out["barcas"].append({
             "ais": ais, "nome": nome, "classe": extra.get("classe_nome") or cls, "capacidade": info.get("capacidade"),
-            "construtor": info.get("construtor"), "ano": info.get("ano"), "vmax_classe_nos": info.get("vmax_classe_nos"), "vserv_classe_nos": info.get("vserv_classe_nos"),
+            "construtor": info.get("construtor"), "ano": ANO.get(ais), "consumo_lh": extra.get("consumo_lh", info.get("consumo_lh")), "vmax_classe_nos": info.get("vmax_classe_nos"), "vserv_classe_nos": info.get("vserv_classe_nos"),
             "linhas_edital": info.get("linhas_edital", []), "obs": obs, "mmsi": r.get("mmsi"),
             "viagens": len(vs),
             "linhas_observadas": [{"linha": k, "viagens": n} for k, n in linhas.most_common()],

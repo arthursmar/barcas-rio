@@ -8,7 +8,8 @@
    "classe": "US2000",
    "capacidade": 2000,
    "construtor": "Estaleiro AFAI (China)",
-   "ano": null,
+   "ano": 2015,
+   "consumo_lh": 284.69,
    "vmax_classe_nos": 18,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -36,7 +37,8 @@
    "classe": "US2000",
    "capacidade": 2000,
    "construtor": "Estaleiro AFAI (China)",
-   "ano": null,
+   "ano": 2014,
+   "consumo_lh": 284.69,
    "vmax_classe_nos": 18,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -64,7 +66,8 @@
    "classe": "US2000",
    "capacidade": 2000,
    "construtor": "Estaleiro AFAI (China)",
-   "ano": null,
+   "ano": 2015,
+   "consumo_lh": 284.69,
    "vmax_classe_nos": 18,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -92,7 +95,8 @@
    "classe": "HC18",
    "capacidade": 1300,
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
-   "ano": null,
+   "ano": 2006,
+   "consumo_lh": 112.714,
    "vmax_classe_nos": 18,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -117,7 +121,8 @@
    "classe": "HC18",
    "capacidade": 1300,
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
-   "ano": null,
+   "ano": 2006,
+   "consumo_lh": 112.714,
    "vmax_classe_nos": 18,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -147,7 +152,8 @@
    "classe": "HC18",
    "capacidade": 1300,
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
-   "ano": null,
+   "ano": 2007,
+   "consumo_lh": 112.714,
    "vmax_classe_nos": 18,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -181,7 +187,8 @@
    "classe": "HC18",
    "capacidade": 1300,
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
-   "ano": null,
+   "ano": 2008,
+   "consumo_lh": 112.714,
    "vmax_classe_nos": 18,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -206,7 +213,8 @@
    "classe": "Inace500",
    "capacidade": 500,
    "construtor": "INACE (Ceará)",
-   "ano": null,
+   "ano": 2015,
+   "consumo_lh": 218.456,
    "vmax_classe_nos": 18,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -231,7 +239,8 @@
    "classe": "Inace500",
    "capacidade": 500,
    "construtor": "INACE (Ceará)",
-   "ano": null,
+   "ano": 2015,
+   "consumo_lh": 218.456,
    "vmax_classe_nos": 18,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -265,7 +274,8 @@
    "classe": "MC25",
    "capacidade": 237,
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
-   "ano": null,
+   "ano": 2005,
+   "consumo_lh": 155.708,
    "vmax_classe_nos": 28,
    "vserv_classe_nos": 25,
    "linhas_edital": [
@@ -296,7 +306,8 @@
    "classe": "MC25",
    "capacidade": 237,
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
-   "ano": null,
+   "ano": 2004,
+   "consumo_lh": 155.708,
    "vmax_classe_nos": 28,
    "vserv_classe_nos": 25,
    "linhas_edital": [
@@ -327,7 +338,8 @@
    "classe": "MC25",
    "capacidade": 237,
    "construtor": "Rodriquez Cantieri Navali (estaleiro da concessionária)",
-   "ano": null,
+   "ano": 2005,
+   "consumo_lh": 155.708,
    "vmax_classe_nos": 28,
    "vserv_classe_nos": 25,
    "linhas_edital": [
@@ -363,6 +375,7 @@
    "capacidade": 500,
    "construtor": "Maclaren (500) / Higgins (1000)",
    "ano": 1986,
+   "consumo_lh": 70.882,
    "vmax_classe_nos": 12,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -396,6 +409,7 @@
    "capacidade": 500,
    "construtor": "Maclaren (500) / Higgins (1000)",
    "ano": 1986,
+   "consumo_lh": 70.882,
    "vmax_classe_nos": 12,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -420,6 +434,7 @@
    "capacidade": 1000,
    "construtor": "Maclaren (500) / Higgins (1000)",
    "ano": 1951,
+   "consumo_lh": 77.854,
    "vmax_classe_nos": 12,
    "vserv_classe_nos": null,
    "linhas_edital": [
@@ -443,7 +458,8 @@
    "classe": "Reserva",
    "capacidade": null,
    "construtor": null,
-   "ano": null,
+   "ano": 2003,
+   "consumo_lh": null,
    "vmax_classe_nos": null,
    "vserv_classe_nos": null,
    "linhas_edital": [],
