@@ -9,6 +9,8 @@ Uma previsão conta como acerto se o destino estiver certo e o horário errar no
 máximo TOLERANCIA_MIN minutos.
 """
 
+import statistics
+
 import horarios
 import previsao
 
@@ -17,20 +19,22 @@ VIAGENS_MEDIDAS = 200  # só as mais recentes, para o número refletir o momento
 
 
 def conferir(viagem, anteriores):
-    """[(método, erro em segundos, destino certo)] das previsões durante a viagem."""
+    """[(método, erro em segundos, destino certo, segundos que faltavam)] das previsões
+    durante a viagem. Erro positivo: a chegada prevista ficou depois da real."""
     saida = []
     for trecho in previsao.amostras(viagem):
         r = previsao.estimar(viagem.mmsi, viagem.origem, trecho, anteriores)
         if r and r["situacao"] == "navegando":
             saida.append((r["metodo"], r["chegada"] - viagem.pontos[-1].ts,
-                          r["destino"] == viagem.destino))
+                          r["destino"] == viagem.destino,
+                          viagem.pontos[-1].ts - trecho[-1].ts))
     return saida
 
 
 def resumir(previsoes):
     if not previsoes:
         return None
-    certas = [abs(e) / 60 for _, e, destino in previsoes if destino]
+    certas = [abs(p[1]) / 60 for p in previsoes if p[2]]
     return {
         "previsoes": len(previsoes),
         "acerto_pct": 100 * sum(e <= TOLERANCIA_MIN for e in certas) / len(previsoes),
@@ -96,6 +100,71 @@ class Placar:
             "distancia": resumir([p for p in todas if p[0] == "distância"]),
             "rotas": por_rota,
             "partidas": self._medir_partidas(viagens, cobertura),
+            "erros": self._resumir_erros(),
+        }
+
+    def _resumir_erros(self):
+        """O que está errando, para a página /aprendizado: por tempo que faltava, por
+        destino, por barca e por viagem, nas viagens medidas."""
+        tol = TOLERANCIA_MIN
+
+        def acertou(p):
+            return p[2] and abs(p[1]) / 60 <= tol
+
+        def grupo(previsoes):
+            certas = [p for p in previsoes if p[2]]
+            return {
+                "previsoes": len(previsoes),
+                "acerto_pct": round(100 * sum(map(acertou, previsoes)) / len(previsoes), 1),
+                "destino_pct": round(100 * len(certas) / len(previsoes), 1),
+                "erro_medio_min": (round(statistics.mean(abs(p[1]) for p in certas) / 60, 2)
+                                   if certas else None),
+                # Positivo: a previsão veio depois da chegada real.
+                "vies_min": round(statistics.median(p[1] for p in certas) / 60, 2) if certas else None,
+            }
+
+        todas = [p for _, ps in self.medidas.values() for p in ps]
+        if not todas:
+            return None
+        faixas = []
+        limites = [(0, 5), (5, 10), (10, 20), (20, 40), (40, None)]
+        for de, ate in limites:
+            sel = [p for p in todas if p[3] >= de * 60 and (ate is None or p[3] < ate * 60)]
+            if sel:
+                faixas.append(dict(grupo(sel), de_min=de, ate_min=ate))
+        erradas = [p for p in todas if not acertou(p)]
+        destino_errado = {}
+        por_barca, viagens = {}, []
+        for (mmsi, chegada), (rota, ps) in self.medidas.items():
+            if not ps:
+                continue
+            por_barca.setdefault(mmsi, []).extend(ps)
+            for p in ps:
+                if not p[2]:
+                    k = f"{rota[0]}>{rota[1]}"
+                    destino_errado[k] = destino_errado.get(k, 0) + 1
+            certas = [abs(p[1]) / 60 for p in ps if p[2]]
+            viagens.append({
+                "mmsi": mmsi, "origem": rota[0], "destino": rota[1], "chegada": chegada,
+                "previsoes": len(ps),
+                "acerto_pct": round(100 * sum(map(acertou, ps)) / len(ps), 1),
+                "destino_errado": sum(not p[2] for p in ps),
+                "erro_max_min": round(max(certas), 1) if certas else None,
+                "vies_min": (round(statistics.median(p[1] for p in ps if p[2]) / 60, 1)
+                             if certas else None),
+            })
+        viagens.sort(key=lambda v: v["chegada"])
+        piores = sorted((v for v in viagens if v["previsoes"] >= 3),
+                        key=lambda v: (v["acerto_pct"], -v["previsoes"]))[:8]
+        return {
+            "geral": grupo(todas),
+            "faixas": faixas,
+            "adiantadas_pct": round(100 * sum(p[2] and p[1] < -tol * 60 for p in todas) / len(todas), 1),
+            "atrasadas_pct": round(100 * sum(p[2] and p[1] > tol * 60 for p in todas) / len(todas), 1),
+            "destino_errado": destino_errado,
+            "por_barca": {m: grupo(ps) for m, ps in por_barca.items() if len(ps) >= 10},
+            "piores_viagens": piores,
+            "recentes": viagens[-40:],
         }
 
     def _medir_partidas(self, viagens, cobertura):

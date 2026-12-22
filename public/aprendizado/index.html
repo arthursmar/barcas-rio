@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>Aprendizado — Barcas Rio</title>
+<style>
+:root{--fundo:#f3ecdf;--papel:#fffaf1;--tinta:#0f2a3a;--suave:#5d6f79;--fio:rgba(15,42,58,.13);--destaque:#0b6e79;--ok:#2e7d4f;--ruim:#b3412e;--meio:#b88a1f}
+@media(prefers-color-scheme:dark){:root{--fundo:#06131f;--papel:#0b1e2e;--tinta:#e9f2f4;--suave:#8ea6b4;--fio:rgba(233,242,244,.12);--destaque:#33c3b4;--ok:#5cc58a;--ruim:#ef7d68;--meio:#e0b84c}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,sans-serif;background:var(--fundo);color:var(--tinta)}
+main{max-width:860px;margin:0 auto;padding:20px 16px 48px}a{color:var(--destaque)}h1{font-size:28px;margin:.4em 0 0}h2{font-size:18px;margin:0 0 10px}
+.suave{color:var(--suave);font-size:14px}.grade{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:12px}
+.c{background:var(--papel);border:1px solid var(--fio);border-radius:12px;padding:14px 16px}.largo{grid-column:1/-1}
+.nums{display:flex;gap:22px;flex-wrap:wrap;align-items:baseline}.nums b{display:block;font-size:40px;line-height:1.05;letter-spacing:-.02em}.nums span{font-size:13px;color:var(--suave)}
+.linha{display:grid;grid-template-columns:minmax(96px,1.1fr) 3fr 64px;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.linha .r{text-align:right;font-variant-numeric:tabular-nums}.barra{height:10px;border-radius:5px;background:var(--fio);overflow:hidden}.barra i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--fio);font-variant-numeric:tabular-nums}th{color:var(--suave);font-weight:600;font-size:12px}td.n,th.n{text-align:right}
+svg{width:100%;height:90px;display:block}.legenda{font-size:12px;color:var(--suave);margin-top:4px}.erro{color:var(--ruim)}
+</style></head>
+<body><main>
+<a href="/">← Mapa ao vivo</a>
+<h1>Aprendizado da previsão</h1>
+<p class="suave" id="sub">Carregando…</p>
+<div id="conteudo"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const num = (x, d = 1) => x == null ? "—" : Number(x).toLocaleString("pt-BR", { maximumFractionDigits: d, minimumFractionDigits: d });
+const cor = p => p >= 85 ? "var(--ok)" : p >= 65 ? "var(--meio)" : "var(--ruim)";
+const hora = ts => new Date(ts * 1000).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+function el(tag, texto, classe, filhos) {
+  const e = document.createElement(tag);
+  if (texto != null) e.textContent = texto;
+  if (classe) e.className = classe;
+  (filhos || []).forEach(f => e.append(f));
+  return e;
+}
+function barra(rotulo, pct, direita) {
+  const b = el("div", null, "barra", [Object.assign(el("i"), {})]);
+  b.firstChild.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  b.firstChild.style.background = cor(pct);
+  return el("div", null, "linha", [el("span", rotulo), b, el("span", direita ?? `${num(pct)}%`, "r")]);
+}
+function cartao(titulo, filhos, classe) { return el("section", null, "c " + (classe || ""), [el("h2", titulo), ...filhos]); }
+function viesTexto(v) {
+  if (v == null) return "—";
+  if (Math.abs(v) < 0.15) return "sem viés";
+  return v > 0 ? `previu ${num(Math.abs(v))} min depois` : `previu ${num(Math.abs(v))} min antes`;
+}
+
+function tendencia(recentes) {
+  const w = 600, h = 90, n = recentes.length, passo = w / Math.max(n, 1);
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("preserveAspectRatio", "none");
+  recentes.forEach((v, i) => {
+    const r = document.createElementNS(ns, "rect"), alt = Math.max(2, v.acerto_pct / 100 * (h - 4));
+    r.setAttribute("x", i * passo + 1); r.setAttribute("width", Math.max(1, passo - 2));
+    r.setAttribute("y", h - alt); r.setAttribute("height", alt); r.setAttribute("rx", 2);
+    r.setAttribute("fill", cor(v.acerto_pct));
+    const t = document.createElementNS(ns, "title");
+    t.textContent = `${v.origem} → ${v.destino}, ${hora(v.chegada)}: ${num(v.acerto_pct, 0)}% de ${v.previsoes} previsões`;
+    r.append(t); svg.append(r);
+  });
+  return svg;
+}
+
+function montar(d) {
+  const a = d.acerto, e = a?.erros, raiz = $("conteudo");
+  if (!a || !e) {
+    raiz.replaceChildren(el("p", "O coletor ainda não publicou o resumo de erros. Ele aparece aqui assim que as primeiras viagens forem medidas.", "suave"));
+    return;
+  }
+  const nomes = Object.fromEntries((d.embarcacoes || []).map(x => [x.mmsi, x.nome || x.mmsi]));
+  const g = e.geral, tol = a.tolerancia_min;
+  $("sub").textContent = `Medido nas últimas ${a.viagens} viagens concluídas, refazendo cada previsão minuto a minuto só com o que se sabia antes. Acerto = destino certo e erro de até ${tol} min. Atualiza sozinho.`;
+
+  const resumo = cartao("Placar", [el("div", null, "nums", [
+    el("div", null, null, [el("b", `${num(g.acerto_pct)}%`), el("span", "de acerto")]),
+    el("div", null, null, [el("b", a.sem_paqueta ? `${num(a.sem_paqueta.acerto_pct)}%` : "—"), el("span", "sem Paquetá")]),
+    el("div", null, null, [el("b", `${num(g.destino_pct)}%`), el("span", "destino certo")]),
+    el("div", null, null, [el("b", `${num(g.erro_medio_min)} min`), el("span", "erro médio")]),
+  ]), el("p", `Das ${g.previsoes} previsões medidas, ${num(e.adiantadas_pct)}% saíram antes da hora real (mais de ${tol} min) e ${num(e.atrasadas_pct)}% depois. No geral: ${viesTexto(g.vies_min)}.`, "suave")], "largo");
+
+  const faixas = cartao("Erro conforme o que falta para chegar", [
+    ...e.faixas.map(f => barra(f.ate_min == null ? `${f.de_min}+ min` : `${f.de_min}–${f.ate_min} min`, f.acerto_pct,
+      `${num(f.acerto_pct, 0)}%`)),
+    el("p", "Quanto mais longe a chegada, mais difícil acertar dentro da tolerância. Erro médio por faixa: " +
+      e.faixas.map(f => `${f.ate_min == null ? f.de_min + "+" : f.de_min + "–" + f.ate_min} min ${num(f.erro_medio_min)}`).join(" · ") + " min.", "legenda")]);
+
+  const rotas = Object.entries(a.rotas || {}).sort((x, y) => x[1].acerto_pct - y[1].acerto_pct);
+  const porRota = cartao("Por rota (pior primeiro)", rotas.map(([k, r]) => barra(k.replace(">", " → "), r.acerto_pct, `${num(r.acerto_pct, 0)}%`)));
+
+  const dest = Object.entries(e.destino_errado || {}).sort((x, y) => y[1] - x[1]);
+  const destino = cartao("Destino errado", dest.length
+    ? [el("p", `${num(100 - g.destino_pct)}% das previsões apontaram a estação errada, sempre na saída da Praça XV, antes de as rotas se separarem.`, "suave"),
+       ...dest.map(([k, n]) => el("div", null, "linha", [el("span", k.replace(">", " → ")), el("span"), el("span", `${n}`, "r")]))]
+    : [el("p", "Nenhum erro de destino nas viagens medidas.", "suave")]);
+
+  const barcas = Object.entries(e.por_barca || {}).sort((x, y) => x[1].acerto_pct - y[1].acerto_pct);
+  const porBarca = cartao("Por barca (pior primeiro)", barcas.map(([m, b]) =>
+    barra(nomes[m] || m, b.acerto_pct, `${num(b.acerto_pct, 0)}%`)));
+
+  const piores = cartao("Viagens com mais erro", [el("table", null, null, [
+    el("thead", null, null, [el("tr", null, null, ["Barca", "Rota", "Chegou", "Acerto", "Viés"].map((t, i) => el("th", t, i >= 3 ? "n" : "")))]),
+    el("tbody", null, null, e.piores_viagens.map(v => el("tr", null, null, [
+      el("td", nomes[v.mmsi] || v.mmsi), el("td", `${v.origem} → ${v.destino}`), el("td", hora(v.chegada)),
+      el("td", `${num(v.acerto_pct, 0)}%`, "n"), el("td", v.vies_min == null ? "—" : `${v.vies_min > 0 ? "+" : ""}${num(v.vies_min)} min`, "n")])))])], "largo");
+
+  const rec = cartao("Últimas viagens (cada barra é uma viagem, altura = acerto)", [tendencia(e.recentes),
+    el("div", "mais antiga → mais recente. Passe o mouse (ou toque) para ver a viagem.", "legenda")], "largo");
+
+  raiz.replaceChildren(el("div", null, "grade", [resumo, faixas, porRota, destino, porBarca, piores, rec]));
+}
+
+async function atualizar() {
+  try {
+    const r = await fetch("/estado", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    montar(d);
+  } catch (err) {
+    $("sub").textContent = "Não foi possível carregar os dados agora. Tentando de novo em instantes.";
+    $("sub").className = "suave erro";
+    return;
+  }
+  $("sub").className = "suave";
+}
+atualizar();
+setInterval(atualizar, 30000);
+</script></body></html>
