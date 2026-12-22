@@ -52,7 +52,7 @@ td.n,th.n{text-align:right}.est{font-size:11px;font-weight:700;padding:1px 8px;b
 
 <h2>Por classe</h2>
 <table><thead><tr><th>Classe</th><th class="n">Barcas</th><th class="n">Capacidade</th><th class="n">Vel. média medida</th><th class="n">Vel. máx. da classe (prova)</th><th class="n">Consumo (L/h)</th></tr></thead><tbody id="classes"></tbody></table>
-<p><small>Projeto independente, sem vínculo com a operadora. Ficha técnica: edital da licitação do SPTA-RJ; consumo de diesel: estudo da UFRJ (Produto 7) na planilha orçamentária do edital (por classe; a Itaipu é Tradicional 1000, 77,9 L/h); diesel previsto por linha: mesma planilha, litros por ano; incorporação: ano que consta no infográfico do jornal O Globo de 29/10/2015 (não diz se é construção ou entrada na frota; a data exata não consta nos arquivos; Brizamar, Charitas e Itaipu: ano de construção do Anexo D; Itacoatiara e Angra dos Reis sem dado); velocidades medidas: AIS (via AISStream e Open Waters).</small></p>
+<p><small>Projeto independente, sem vínculo com a operadora. Ficha técnica: edital da licitação do SPTA-RJ; consumo de diesel: estudo da UFRJ (Produto 7) na planilha orçamentária do edital (por classe; a Itaipu é Tradicional 1000, 77,9 L/h); diesel previsto por linha: mesma planilha, litros por ano; ano de construção: ficha técnica das embarcações (Anexo VII e Anexo T; a data de incorporação à frota não consta nos arquivos do edital); velocidades medidas: AIS (via AISStream e Open Waters).</small></p>
 </main>
 <script>
 "use strict";
@@ -86,10 +86,10 @@ function media(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.l
 function cartao(b) {
   const c = el("div", null, "card");
   const h = el("h3"); h.append(b.nome); const ag = el("span", "sem sinal", "agora"); ag.dataset.ais = b.ais; h.append(ag);
-  c.append(h, el("div", b.classe + (b.capacidade ? ` · ${b.capacidade.toLocaleString("pt-BR")} passageiros` : "") + (b.ano ? ` · ${b.ano}` : ""), "classe"));
+  c.append(h, el("div", b.classe + (b.capacidade ? ` · ${b.capacidade.toLocaleString("pt-BR")} passageiros` : ""), "classe"));
   const dl = el("dl");
   const linha = (k, v) => { dl.append(el("dt", k), el("dd", v)); };
-  linha("Incorporação", b.incorporacao_ano ? String(b.incorporacao_ano) : (b.ano ? b.ano + " (construção)" : "—"));
+  linha("Ano de construção", b.ano ? String(b.ano) : "—");
   linha("Consumo de diesel", b.consumo_lh ? fmt(b.consumo_lh, " L/h") : "—");
   if (b.consumo_lh) linha("Diesel por hora (estimativa)", "R$ " + Math.round(b.consumo_lh * PRECO_DIESEL).toLocaleString("pt-BR"));
   if (b.viagens) {

@@ -22,11 +22,11 @@ CLASSES = {
 }
 # Consumo de diesel em litros/hora por classe: aba "Consumo de combustível" do Anexo VII (planilha orçamentária),
 # fonte "Estudo UFRJ (Produto 7)". Tradicional 1000 (só a Itaipu) = 77,854; Tradicional 500 = 70,882.
-# Ano de incorporação: infográfico "A frota atual" do jornal O Globo, 29/10/2015 (originais/barcas/PDF/29.pdf).
-# O jornal não diz se é ano de construção ou de entrada na frota; a data exata não consta nos arquivos do edital.
-# Brizamar, Charitas e Itaipu usam o ano de construção do Anexo D. Itacoatiara, Angra dos Reis: sem dado.
-INCORP = {"GAVEA": 2006, "INGA II": 2006, "URCA III": 2008, "NEVES V": 2008, "CORCOVADO": 2014, "PAO DE ACUCAR": 2014,
-          "ILHA GRANDE": 2015, "APOLO 1": 2005, "ZEUS I": 2004, "NETUNO": 2005, "HARPIA": 2003}
+# Ano de construção de cada barca: ficha técnica das embarcações (Anexo VII, aba "Ficha técnica", e Anexo T).
+# Data de incorporação à frota não consta nos arquivos do edital.
+ANO = {"CORCOVADO": 2015, "PAO DE ACUCAR": 2014, "ITACOATIARA": 2015, "GAVEA": 2006, "INGA II": 2006, "URCA III": 2007,
+       "NEVES V": 2008, "ILHA GRANDE": 2015, "ANGRA DOS REIS": 2015, "APOLO 1": 2005, "NETUNO": 2005, "ZEUS I": 2004,
+       "CHARITAS": 1986, "BRIZAMAR": 1986, "ITAIPU": 1951, "HARPIA": 2003}
 FROTA = [  # nome no AIS, nome de exibição, classe, extra
     ("CORCOVADO", "Corcovado", "US2000", {}), ("PAO DE ACUCAR", "Pão de Açúcar", "US2000", {}),
     ("ITACOATIARA", "Itacoatiara", "US2000", {}),
@@ -64,7 +64,7 @@ def main(viagens_csv, resumo_csv):
         r = resumo.get(ais, {})
         out["barcas"].append({
             "ais": ais, "nome": nome, "classe": extra.get("classe_nome") or cls, "capacidade": info.get("capacidade"),
-            "construtor": info.get("construtor"), "ano": info.get("ano"), "incorporacao_ano": INCORP.get(ais), "consumo_lh": extra.get("consumo_lh", info.get("consumo_lh")), "vmax_classe_nos": info.get("vmax_classe_nos"), "vserv_classe_nos": info.get("vserv_classe_nos"),
+            "construtor": info.get("construtor"), "ano": ANO.get(ais), "consumo_lh": extra.get("consumo_lh", info.get("consumo_lh")), "vmax_classe_nos": info.get("vmax_classe_nos"), "vserv_classe_nos": info.get("vserv_classe_nos"),
             "linhas_edital": info.get("linhas_edital", []), "obs": obs, "mmsi": r.get("mmsi"),
             "viagens": len(vs),
             "linhas_observadas": [{"linha": k, "viagens": n} for k, n in linhas.most_common()],
