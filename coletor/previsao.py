@@ -10,8 +10,10 @@ Como funciona:
      travessias não têm traçado e não servem para comparar posições.
   2. Para uma barca em movimento, procura viagens passadas que passaram perto
      da posição atual, no mesmo rumo. O destino é o mais frequente entre elas.
-     O tempo restante vem principalmente da velocidade atual e da distância que
-     falta, ajustado pela mediana do que faltava para cada uma delas chegar.
+     O tempo restante vem do que faltava para cada uma delas chegar (mediana
+     ponderada: as mais recentes pesam mais), escalado pelo ritmo desta viagem
+     nos últimos minutos em relação ao delas (viagens longas) e misturado com a
+     velocidade atual e a distância que falta.
   3. Com menos de 3 viagens parecidas, usa distância / velocidade, que é bem
      menos confiável e aparece marcada assim.
 
@@ -96,6 +98,12 @@ VELOCIDADE_MAX_MS = 30          # salto mais rápido que isso é erro de posiç�
 # Travessia sem o caminho completo: acima deste tempo a barca pode ter parado em
 # outro lugar ou ido e voltado sem ser vista.
 VELOCIDADE_MINIMA_NOS = 6
+# Viagem com o caminho inteiro gravado que levou mais que o tempo a esta velocidade
+# média não é a linha: a barca andou por aí, esperou ou foi e voltou sem parar numa
+# estação (21/12: viagens "Praça XV -> Arariboia" de 100 min, de barcas de
+# Paquetá). Ficam fora do histórico e da medição, onde cada uma fazia ~75
+# previsões erradas e puxava o acerto para baixo.
+VELOCIDADE_MINIMA_VIAGEM_NOS = 8
 FOLGA_TRAVESSIA_S = 600
 
 # Comparação com viagens passadas
@@ -116,6 +124,23 @@ MANOBRA_S = 120
 # 0,5 testado em 06/12/2026 contra 948 previsões: acerto de 73,6% para 75,4%
 # sozinho (0,8 dava peso demais à velocidade de quem ainda está saindo).
 PESO_VELOCIDADE = 0.5
+# Ritmo da própria viagem: a barca está mais lenta ou mais rápida que as viagens
+# parecidas no mesmo trecho? Para cada viagem parecida, compara o tempo que ela levou
+# entre onde a barca estava há RITMO_JANELAS_S e onde está agora com o tempo que esta
+# levou, e escala o tempo que faltava a ela por esse fator (média das janelas, entre
+# 0,5 e 2). PESO_RITMO é o expoente: 0 desliga, 1 aplica o fator inteiro. Medido em
+# 22/12/2026 (Paquetá, onde o tempo varia 8 min de uma viagem para outra): 54% -> 60%
+# de acerto fora da amostra.
+RITMO_JANELAS_S = (300, 600, 900)
+PESO_RITMO = 1.0
+# Só vale em viagens longas (Paquetá, Cocotá): nas de 17 a 25 min o ritmo de 5 a 15
+# min atrás é ruído (Arariboia 87,8% -> 86,0%, Charitas 83,6% -> 78,8% com ele).
+RITMO_DURACAO_MIN_S = 1800
+# As viagens parecidas pesam pela idade: a mais recente vale 1 e o peso cai à metade
+# a cada RECENCIA_VIAGENS viagens (0 = todas iguais). PESO_PROPRIA: quanto vale a
+# viagem da própria barca frente às das outras.
+RECENCIA_VIAGENS = 8
+PESO_PROPRIA = 1.0
 # Abaixo disto a velocidade atual não vale para o resto da viagem: a barca ainda
 # está saindo ou manobrando. A conta usa este piso.
 VELOCIDADE_PISO_NOS = 9
@@ -149,7 +174,8 @@ FAIXA_QUANTIL = 0.2
 # O que aprender.py ajusta sozinho todo dia, com os valores que pode testar. A
 # exceção das barcas lentas (piso pela própria velocidade) fica fixa.
 AJUSTAVEIS = {
-    "PESO_VELOCIDADE": (0.3, 0.4, 0.5, 0.6, 0.7),
+    "PESO_VELOCIDADE": (0.15, 0.3, 0.5, 0.7),
+    "PESO_RITMO": (0, 0.5, 1.0),
     "VELOCIDADE_PISO_NOS": (8, 9, 10),
     "PESO_DESTINO_APRENDIDO": (0, 1, 2, 4),
     "FAIXA_QUANTIL": (0.2, 0.15, 0.1, 0.05),
@@ -242,9 +268,9 @@ def chegada_projetada(destino, ultimo, parada, velocidade):
     return max(ultimo.ts, min(parada.ts, ultimo.ts + tempo_ate(destino, ultimo, velocidade)))
 
 
-def tempo_maximo(origem, destino):
+def tempo_maximo(origem, destino, nos=VELOCIDADE_MINIMA_NOS):
     metros = distancia(base.STATIONS[origem], base.STATIONS[destino]) * FATOR_DESVIO
-    return min(DURACAO_MAX_S, metros / (VELOCIDADE_MINIMA_NOS * 0.514444) + FOLGA_TRAVESSIA_S)
+    return min(DURACAO_MAX_S, metros / (nos * 0.514444) + FOLGA_TRAVESSIA_S)
 
 
 def passagem_proxima(p, pontos):
@@ -337,7 +363,9 @@ class Segmentador:
             if p.ts - self.trecho[-1].ts > INTERVALO_MAX_CHEGADA_S:
                 ts = chegada_projetada(estacao, self.trecho[-1], p, velocidade_ms(self.trecho))
                 chegada = p._replace(ts=ts)
-            viagem = Viagem(self.mmsi, self.origem, estacao, self.trecho + [chegada])
+            if chegada.ts - partida(self.trecho) <= tempo_maximo(
+                    self.origem, estacao, VELOCIDADE_MINIMA_VIAGEM_NOS):
+                viagem = Viagem(self.mmsi, self.origem, estacao, self.trecho + [chegada])
         self.origem, self.trecho = estacao, [p]
         return viagem
 
@@ -559,6 +587,7 @@ def estimar(mmsi, origem, trecho, viagens, corrigir=True):
 
     por_rota = Counter()
     parecidas = []  # (destino, segundos restantes, mmsi, peso)
+    janelas = pontos_das_janelas(trecho) if PESO_RITMO else []
     for v in reversed(viagens):  # mais recentes primeiro
         if v.destino not in destinos or (origem and v.origem != origem):
             continue
@@ -570,7 +599,10 @@ def estimar(mmsi, origem, trecho, viagens, corrigir=True):
         if perto:
             # Rotas dividem o começo do caminho: quem passou mais perto pesa mais.
             peso = 1 / (1 + (perto[0] / 50) ** 2)
-            parecidas.append((v.destino, v.pontos[-1].ts - perto[1], v.mmsi, peso))
+            restante = v.pontos[-1].ts - perto[1]
+            if janelas and v.pontos[-1].ts - partida(v.pontos) >= RITMO_DURACAO_MIN_S:
+                restante *= fator_de_ritmo(janelas, perto[1], v.pontos)
+            parecidas.append((v.destino, restante, v.mmsi, peso))
 
     if parecidas:
         pesos = Counter()
@@ -592,21 +624,59 @@ def estimar(mmsi, origem, trecho, viagens, corrigir=True):
             confianca = "média"
         restantes = [(s, m) for d, s, m, _ in parecidas if d == destino]
         if len(restantes) >= MINIMO_VIAGENS:
-            # Barcas diferentes têm velocidades diferentes: prefere a própria.
-            proprias = [s for s, m in restantes if m == mmsi]
-            usar = sorted(proprias if len(proprias) >= MINIMO_VIAGENS
-                          else [s for s, _ in restantes])
-            antigas = statistics.median(usar)
-            segundos = (PESO_VELOCIDADE * segundos_pela_velocidade(trecho, destino, piso)
-                        + (1 - PESO_VELOCIDADE) * antigas)
+            # As mais recentes e as da própria barca (velocidades diferentes) pesam mais.
+            usar = sorted(s for s, _ in restantes)
+            antigas = mediana_ponderada(
+                [s for s, _ in restantes],
+                [(PESO_PROPRIA if m == mmsi else 1.0)
+                 * (0.5 ** (k / RECENCIA_VIAGENS) if RECENCIA_VIAGENS else 1.0)
+                 for k, (_, m) in enumerate(restantes)])
+            proprias = [m for _, m in restantes if m == mmsi]
+            pela_velocidade = segundos_pela_velocidade(trecho, destino, piso)
+            segundos = PESO_VELOCIDADE * pela_velocidade + (1 - PESO_VELOCIDADE) * antigas
             # A faixa mantém a largura vista no histórico, em torno do novo horário.
             ajuste = segundos - antigas
             minimo, maximo = (max(0, quantil(usar, q) + ajuste)
                               for q in (FAIXA_QUANTIL, 1 - FAIXA_QUANTIL))
-            return resultado(origem, destino, confianca, "histórico", p.ts,
-                             segundos, minimo, maximo, len(usar))
+            r = resultado(origem, destino, confianca, "histórico", p.ts,
+                          segundos, minimo, maximo, len(usar))
+            r["extras"] = {"antigas": antigas, "velocidade_s": pela_velocidade,
+                           "proprias": len(proprias), "parte": parte}
+            return r
 
     return estimar_por_distancia(origem, trecho, destinos, piso)
+
+
+def mediana_ponderada(valores, pesos):
+    ordem = sorted(range(len(valores)), key=valores.__getitem__)
+    metade, acumulado = sum(pesos) / 2, 0.0
+    for i in ordem:
+        acumulado += pesos[i]
+        if acumulado >= metade:
+            return valores[i]
+    return valores[ordem[-1]]
+
+
+def pontos_das_janelas(trecho):
+    """[(segundos, ponto)]: onde a barca estava há cada RITMO_JANELAS_S."""
+    agora = trecho[-1].ts
+    saida = []
+    for janela in RITMO_JANELAS_S:
+        antes = next((q for q in reversed(trecho) if q.ts <= agora - janela), None)
+        if antes:
+            saida.append((agora - antes.ts, antes))
+    return saida
+
+
+def fator_de_ritmo(janelas, passou_em, pontos):
+    """Quanto esta barca está mais lenta (>1) ou mais rápida (<1) que a viagem
+    `pontos`, no trecho percorrido nas janelas. Média geométrica, elevada a PESO_RITMO."""
+    logs = []
+    for segundos, antes in janelas:
+        perto = passagem_proxima(antes, pontos)
+        if perto and passou_em - perto[1] > 30:
+            logs.append(math.log(min(2, max(0.5, segundos / (passou_em - perto[1])))))
+    return math.exp(PESO_RITMO * sum(logs) / len(logs)) if logs else 1.0
 
 
 def piso_da_barca(mmsi, viagens):
