@@ -7,7 +7,7 @@ baixa, sobre o histórico que ele mesmo mantém. Aqui:
 
   1. Mede o acerto das previsões das viagens das últimas 24 horas e das mais
      recentes (até VIAGENS_MEDIDAS), refazendo cada viagem só com as anteriores,
-     com os parâmetros em uso. Acerto = destino certo e até 2 min de erro.
+     com os parâmetros em uso. Acerto = destino certo e até 3 min de erro.
   2. Testa outros valores dos parâmetros ajustáveis (previsao.AJUSTAVEIS), um de
      cada vez, e fica com a combinação de maior acerto. Só troca os parâmetros se
      o acerto subir pelo menos GANHO_MINIMO_PP pontos e não cair no terço mais

@@ -12,7 +12,7 @@ máximo TOLERANCIA_MIN minutos.
 import horarios
 import previsao
 
-TOLERANCIA_MIN = 2
+TOLERANCIA_MIN = 3
 VIAGENS_MEDIDAS = 200  # só as mais recentes, para o número refletir o momento
 
 

@@ -4,7 +4,7 @@ Backtest da previsão sobre um CSV de posições exportado do Neon
 (colunas: mmsi, ts, lat, lon, sog, cog).
 
 Cada viagem é refeita só com as viagens que terminaram antes dela, como em
-acerto.py. Acerto = destino certo e erro de até 2 min. Mostra o acerto geral,
+acerto.py. Acerto = destino certo e erro de até 3 min. Mostra o acerto geral,
 sem Paquetá, por rota e por período.
 
 Uso:
