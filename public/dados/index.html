@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>Dados abertos — Barcas Rio</title>
+<style>:root{--fundo:#f3ecdf;--papel:#fffaf1;--tinta:#0f2a3a;--suave:#5d6f79;--fio:rgba(15,42,58,.13);--destaque:#0b6e79}
+@media(prefers-color-scheme:dark){:root{--fundo:#06131f;--papel:#0b1e2e;--tinta:#e9f2f4;--suave:#8ea6b4;--fio:rgba(233,242,244,.12);--destaque:#33c3b4}}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,sans-serif;background:var(--fundo);color:var(--tinta)}main{max-width:820px;margin:0 auto;padding:20px 16px 48px}
+a{color:var(--destaque)}h1{font-size:28px}h2{font-size:19px;margin-top:1.6em}.c{display:block;background:var(--papel);border:1px solid var(--fio);border-radius:12px;padding:12px 16px;margin:10px 0;text-decoration:none;color:inherit}.c:hover{border-color:var(--destaque)}.c small{color:var(--suave)}.c span{display:block;color:var(--suave);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;display:block;overflow-x:auto}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--fio);vertical-align:top}code{background:var(--fio);padding:0 4px;border-radius:4px;font-size:.9em}</style></head>
+<body><main><a href="/">← Mapa ao vivo</a>
+<h1>Dados abertos das barcas</h1>
+<p style="color:var(--suave)">Arquivos CSV baixáveis, atualizados em 22/12/2026. Leia os cuidados abaixo antes de usar.</p>
+<a class="c" href="viagens_barcas.csv" download><b>viagens_barcas.csv</b> <small>143 KB</small><span>Viagens entre estações, com duração, velocidade e esperas</span></a><a class="c" href="posicoes_barcas.csv" download><b>posicoes_barcas.csv</b> <small>11.7 MB</small><span>Todas as posições AIS recebidas</span></a><a class="c" href="paradas_estacoes.csv" download><b>paradas_estacoes.csv</b> <small>431 KB</small><span>Períodos parados em cada estação</span></a><a class="c" href="resumo_por_barca.csv" download><b>resumo_por_barca.csv</b> <small>2 KB</small><span>Um resumo por barca</span></a><a class="c" href="DICIONARIO.md" download><b>DICIONARIO.md</b> <small>5 KB</small><span>Descrição das colunas (este texto)</span></a>
+<div id="dicionario">
+<p>Histórico de posições, viagens e paradas das barcas, coletado pelo projeto barcas.rio.</p>
+<ul>
+<li><strong>Fonte:</strong> sinais AIS recebidos via <a href="https://aisstream.io">AISStream</a> até 19/12/2026 e via <a href="https://openwaters.io">Open Waters</a> a partir de então (a AISStream encerra em 31/12/2026). Paquetá só aparece bem a partir de 19/12, quando o sinal passou a ser captado. Coleta contínua pelo coletor do barcas.rio.</li>
+<li><strong>Período:</strong> 27/11/2026 21:19 UTC a 22/12/2026 14:52 UTC (cerca de 3,5 semanas). Atualizado em 22/12/2026.</li>
+<li><strong>Embarcações:</strong> barcas identificadas pelo projeto (MMSI → nome em <code>resumo_por_barca.csv</code>). Outras embarcações captadas na baía foram <strong>excluídas</strong>. ITAIPU, BRIZAMAR e ILHA GRANDE têm poucos dados.</li>
+<li><strong>Licença:</strong> a definir pelo autor. Sugestão: CC BY 4.0 (citar "barcas.rio, dados AIS via AISStream"). Os dados derivam de sinais AIS públicos e vêm sem garantia.</li>
+<li>Não há credenciais nem dados pessoais nos arquivos.</li>
+</ul>
+<h2>Cuidados ao usar</h2>
+<ul>
+<li>O AIS chega com falhas e intervalos (em geral 1 a 5 minutos). Horários de partida e chegada são aproximados, na ordem de 1 a 2 minutos.</li>
+<li>Viagens são <strong>detectadas automaticamente</strong>: a barca para numa estação (menos de 1 nó, a até 350 m do ponto da estação) e depois para em outra. Viagens fora do tempo plausível para a rota (por exemplo, a barca que andou por aí ou foi e voltou sem parar numa estação) e viagens com sinal ruim ficam de fora ou com <code>dados_confiaveis = nao</code>.</li>
+<li><strong>Reposicionamento:</strong> Charitas ↔ Arariboia não é linha comercial, só deslocamento da barca sem passageiros. Essas viagens estão em <code>viagens_barcas.csv</code> com <code>reposicionamento = sim</code> (6 casos); filtre-as para análise da operação.</li>
+<li>Horários em UTC e em Brasília (UTC−3). As coordenadas são WGS84.</li>
+<li>As estações são pontos aproximados: Praça XV, Arariboia, Charitas, Cocotá e Paquetá.</li>
+</ul>
+<h2>posicoes_barcas.csv (114.497 linhas)</h2>
+<p>Uma linha por posição AIS recebida.</p>
+<table>
+<thead>
+<tr>
+<th>coluna</th>
+<th>descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>mmsi</td>
+<td>identificador AIS da embarcação</td>
+</tr>
+<tr>
+<td>barca</td>
+<td>nome da barca (pela lista de MMSI conferidos pelo projeto)</td>
+</tr>
+<tr>
+<td>timestamp_utc</td>
+<td>momento do recebimento (ISO 8601, UTC)</td>
+</tr>
+<tr>
+<td>timestamp_brasilia</td>
+<td>o mesmo, em horário de Brasília</td>
+</tr>
+<tr>
+<td>epoch_s</td>
+<td>segundos desde 1970 (UTC)</td>
+</tr>
+<tr>
+<td>latitude, longitude</td>
+<td>graus decimais, WGS84 (6 casas)</td>
+</tr>
+<tr>
+<td>velocidade_nos</td>
+<td>velocidade sobre o fundo (SOG) informada pelo AIS, em nós</td>
+</tr>
+<tr>
+<td>rumo_graus</td>
+<td>rumo sobre o fundo (COG), graus, 0 a 360</td>
+</tr>
+</tbody>
+</table>
+<h2>viagens_barcas.csv (843 viagens, 837 comerciais + 6 reposicionamentos)</h2>
+<p>Uma linha por travessia entre duas estações.</p>
+<table>
+<thead>
+<tr>
+<th>coluna</th>
+<th>descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>barca, mmsi</td>
+<td>embarcação</td>
+</tr>
+<tr>
+<td>origem, destino</td>
+<td>estações</td>
+</tr>
+<tr>
+<td>partida_utc / partida_brasilia</td>
+<td>último momento parado na origem</td>
+</tr>
+<tr>
+<td>chegada_utc / chegada_brasilia</td>
+<td>primeira posição parada no destino</td>
+</tr>
+<tr>
+<td>duracao_min</td>
+<td>chegada − partida, em minutos</td>
+</tr>
+<tr>
+<td>distancia_percorrida_km</td>
+<td>soma das distâncias entre posições consecutivas (subestima se faltarem posições)</td>
+</tr>
+<tr>
+<td>velocidade_media_nos</td>
+<td>distância percorrida ÷ duração, em nós (inclui manobras de saída e atracação)</td>
+</tr>
+<tr>
+<td>velocidade_media_sog_nos</td>
+<td>média da velocidade (SOG) informada nas posições da viagem</td>
+</tr>
+<tr>
+<td>velocidade_maxima_nos</td>
+<td>maior SOG na viagem</td>
+</tr>
+<tr>
+<td>tempo_parado_origem_antes_da_partida_min</td>
+<td>quanto tempo a barca ficou parada na estação de origem antes de sair (a partir da primeira posição parada vista, sem buraco de sinal maior que 15 min)</td>
+</tr>
+<tr>
+<td>tempo_parado_destino_apos_chegada_min</td>
+<td>quanto ficou parada no destino depois de chegar, até voltar a andar</td>
+</tr>
+<tr>
+<td>tempo_espera_para_atracar_min</td>
+<td>tempo com menos de 1 nó, a até 1,5 km do destino e fora do raio da estação (350 m), antes de atracar. 0 quando não esperou</td>
+</tr>
+<tr>
+<td>n_posicoes</td>
+<td>posições AIS recebidas na viagem</td>
+</tr>
+<tr>
+<td>dados_confiaveis</td>
+<td><code>sim</code> se há ao menos 4 posições, 8 min ou mais de duração e velocidade média até 30 nós; senão <code>nao</code> (14 viagens)</td>
+</tr>
+<tr>
+<td>reposicionamento</td>
+<td><code>sim</code> para Charitas ↔ Arariboia (sem passageiros); <code>nao</code> nas demais</td>
+</tr>
+</tbody>
+</table>
+<h2>paradas_estacoes.csv (3.616 paradas)</h2>
+<p>Período contínuo da barca parada (menos de 1 nó) numa estação. Inclui paradas longas, como a noite ou a manutenção.</p>
+<table>
+<thead>
+<tr>
+<th>coluna</th>
+<th>descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>barca, mmsi, estacao</td>
+<td>embarcação e estação</td>
+</tr>
+<tr>
+<td>inicio_utc/_brasilia, fim_utc/_brasilia</td>
+<td>primeira e última posição do período</td>
+</tr>
+<tr>
+<td>duracao_min</td>
+<td>fim − início, em minutos</td>
+</tr>
+<tr>
+<td>n_posicoes</td>
+<td>posições no período</td>
+</tr>
+</tbody>
+</table>
+<h2>resumo_por_barca.csv</h2>
+<p>Uma linha por barca, com período de dados, dias com dados, número de posições e viagens comerciais, velocidade média, horas navegando em viagens, horas e mediana das paradas em estações, minutos de espera para atracar e número de reposicionamentos.</p>
+<h2>Como foi gerado</h2>
+<p>Posições lidas da tabela <code>posicoes</code> do banco do coletor (campos: mmsi, ts, lat, lon, sog, cog) e arredondadas (lat/lon a 6 casas, velocidade e rumo a 0,1). Viagens, paradas e esperas calculadas pelo mesmo segmentador usado na previsão de chegada do barcas.rio (<code>coletor/previsao.py</code>).</p></div>
+</main></body></html>
