@@ -1,23 +1,22 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>Aprendizado — Barcas Rio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="/estilo.css">
 <style>
-:root{--fundo:#f3ecdf;--papel:#fffaf1;--tinta:#0f2a3a;--suave:#5d6f79;--fio:rgba(15,42,58,.13);--destaque:#0b6e79;--ok:#2e7d4f;--ruim:#b3412e;--meio:#b88a1f}
-@media(prefers-color-scheme:dark){:root{--fundo:#06131f;--papel:#0b1e2e;--tinta:#e9f2f4;--suave:#8ea6b4;--fio:rgba(233,242,244,.12);--destaque:#33c3b4;--ok:#5cc58a;--ruim:#ef7d68;--meio:#e0b84c}}
-*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,sans-serif;background:var(--fundo);color:var(--tinta)}
-main{max-width:860px;margin:0 auto;padding:20px 16px 48px}a{color:var(--destaque)}h1{font-size:28px;margin:.4em 0 0}h2{font-size:18px;margin:0 0 10px}
-.suave{color:var(--suave);font-size:14px}.grade{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:12px}
-.c{background:var(--papel);border:1px solid var(--fio);border-radius:12px;padding:14px 16px}.largo{grid-column:1/-1}
-.nums{display:flex;gap:22px;flex-wrap:wrap;align-items:baseline}.nums b{display:block;font-size:40px;line-height:1.05;letter-spacing:-.02em}.nums span{font-size:13px;color:var(--suave)}
-.linha{display:grid;grid-template-columns:minmax(96px,1.1fr) 3fr 64px;gap:8px;align-items:center;font-size:14px;padding:3px 0}
-.linha .r{text-align:right;font-variant-numeric:tabular-nums}.barra{height:10px;border-radius:5px;background:var(--fio);overflow:hidden}.barra i{display:block;height:100%}
-table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--fio);font-variant-numeric:tabular-nums}th{color:var(--suave);font-weight:600;font-size:12px}td.n,th.n{text-align:right}
-svg{width:100%;height:90px;display:block}.legenda{font-size:12px;color:var(--suave);margin-top:4px}.erro{color:var(--ruim)}
+.nums{display:flex;gap:26px;flex-wrap:wrap;align-items:baseline}.nums b{display:block;font:800 44px/1.05 var(--titulo);letter-spacing:-.03em;color:var(--destaque)}.nums span{font-size:13px;color:var(--suave)}
+.linha{display:grid;grid-template-columns:minmax(96px,1.1fr) 3fr 64px;gap:10px;align-items:center;font-size:14px;padding:4px 0}
+.linha .r{text-align:right;font:700 13px var(--mono)}.barra{height:11px;border-radius:6px;background:var(--fio);overflow:hidden}.barra i{display:block;height:100%;border-radius:6px}
+svg{width:100%;height:90px;display:block}.legenda{font-size:12px;color:var(--suave);margin-top:6px}.erro{color:#ef7d68}
+.c{background:var(--papel);border:1px solid var(--fio);border-radius:18px;padding:16px 18px;box-shadow:var(--sombra)}.c h2{font:800 18px/1.15 var(--titulo);letter-spacing:-.02em;margin:0 0 10px}.largo{grid-column:1/-1}
+.grade{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:20px}
+.c table{font-size:13.5px}
 </style></head>
 <body><main>
-<a href="/">← Mapa ao vivo</a>
-<h1>Aprendizado da previsão</h1>
-<p class="suave" id="sub">Carregando…</p>
+<div class="topo"><a href="/relatorios/">← Relatórios</a><nav><a href="/">Mapa ao vivo</a></nav></div>
+<header class="heroi baixo"><h1>Aprendizado da <span>previsão</span></h1><p id="sub">Carregando…</p><svg viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 Q50 4 100 18 T200 18 T300 18 T400 18 T500 18 T600 18 T700 18 T800 18 T900 18 T1000 18 T1100 18 T1200 18 V34 H0Z" fill="currentColor"/></svg></header>
 <div id="conteudo"></div>
 </main>
 <script>
@@ -117,10 +116,10 @@ async function atualizar() {
     montar(d);
   } catch (err) {
     $("sub").textContent = "Não foi possível carregar os dados agora. Tentando de novo em instantes.";
-    $("sub").className = "suave erro";
+    $("sub").className = "erro";
     return;
   }
-  $("sub").className = "suave";
+  $("sub").className = "";
 }
 atualizar();
 setInterval(atualizar, 30000);

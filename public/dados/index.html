@@ -1,14 +1,21 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>Dados abertos — Barcas Rio</title>
-<style>:root{--fundo:#f3ecdf;--papel:#fffaf1;--tinta:#0f2a3a;--suave:#5d6f79;--fio:rgba(15,42,58,.13);--destaque:#0b6e79}
-@media(prefers-color-scheme:dark){:root{--fundo:#06131f;--papel:#0b1e2e;--tinta:#e9f2f4;--suave:#8ea6b4;--fio:rgba(233,242,244,.12);--destaque:#33c3b4}}
-body{margin:0;font:16px/1.55 system-ui,-apple-system,sans-serif;background:var(--fundo);color:var(--tinta)}main{max-width:820px;margin:0 auto;padding:20px 16px 48px}
-a{color:var(--destaque)}h1{font-size:28px}h2{font-size:19px;margin-top:1.6em}.c{display:block;background:var(--papel);border:1px solid var(--fio);border-radius:12px;padding:12px 16px;margin:10px 0;text-decoration:none;color:inherit}.c:hover{border-color:var(--destaque)}.c small{color:var(--suave)}.c span{display:block;color:var(--suave);font-size:14px}
-table{width:100%;border-collapse:collapse;font-size:14px;display:block;overflow-x:auto}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--fio);vertical-align:top}code{background:var(--fio);padding:0 4px;border-radius:4px;font-size:.9em}</style></head>
-<body><main><a href="/">← Mapa ao vivo</a>
-<h1>Dados abertos das barcas</h1>
-<p style="color:var(--suave)">Arquivos CSV baixáveis, atualizados em 22/12/2026. Leia os cuidados abaixo antes de usar.</p>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="/estilo.css">
+<style>
+main{max-width:900px}h2{font-size:24px}
+.c{display:block;background:var(--papel);border:1px solid var(--fio);border-left:5px solid var(--destaque);border-radius:16px;padding:14px 18px;margin:12px 0;text-decoration:none;color:inherit;box-shadow:var(--sombra);transition:transform .15s}
+.c:hover{transform:translateX(3px)}.c b{font:800 18px var(--titulo);letter-spacing:-.01em}.c small{font:700 11px var(--mono);color:var(--destaque);margin-left:8px}.c span{display:block;color:var(--suave);font-size:14px;margin-top:3px}
+table{display:block;overflow-x:auto;background:var(--papel);border:1px solid var(--fio);border-radius:14px}
+code{font-family:var(--mono);font-size:.88em;background:var(--papel-2);padding:1px 6px;border-radius:5px}
+.heroi+.c{margin-top:24px}ul{padding-left:20px}li{margin:4px 0}#dicionario{max-width:760px}
+</style></head>
+<body><main>
+<div class="topo"><a href="/relatorios/">← Relatórios</a><nav><a href="/">Mapa ao vivo</a></nav></div>
+<header class="heroi baixo"><h1>Dados abertos das <span>barcas</span></h1><p>Arquivos CSV baixáveis, atualizados em 22/12/2026. Leia os cuidados abaixo antes de usar.</p><svg viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 Q50 4 100 18 T200 18 T300 18 T400 18 T500 18 T600 18 T700 18 T800 18 T900 18 T1000 18 T1100 18 T1200 18 V34 H0Z" fill="currentColor"/></svg></header>
 <a class="c" href="viagens_barcas.csv" download><b>viagens_barcas.csv</b> <small>143 KB</small><span>Viagens entre estações, com duração, velocidade e esperas</span></a><a class="c" href="posicoes_barcas.csv" download><b>posicoes_barcas.csv</b> <small>11.7 MB</small><span>Todas as posições AIS recebidas</span></a><a class="c" href="paradas_estacoes.csv" download><b>paradas_estacoes.csv</b> <small>431 KB</small><span>Períodos parados em cada estação</span></a><a class="c" href="resumo_por_barca.csv" download><b>resumo_por_barca.csv</b> <small>2 KB</small><span>Um resumo por barca</span></a><a class="c" href="DICIONARIO.md" download><b>DICIONARIO.md</b> <small>5 KB</small><span>Descrição das colunas (este texto)</span></a>
 <div id="dicionario">
 <p>Histórico de posições, viagens e paradas das barcas, coletado pelo projeto barcas.rio.</p>
