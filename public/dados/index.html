@@ -12,7 +12,14 @@ main{max-width:900px}h2{font-size:24px}
 table{display:block;overflow-x:auto;background:var(--papel);border:1px solid var(--fio);border-radius:14px}
 code{font-family:var(--mono);font-size:.88em;background:var(--papel-2);padding:1px 6px;border-radius:5px}
 .heroi+.c{margin-top:24px}ul{padding-left:20px}li{margin:4px 0}#dicionario{max-width:760px}
-</style></head>
+</style><link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barcas Rio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));</script>
+</head>
 <body><main>
 <div class="topo"><a href="/relatorios/">← Relatórios</a><nav><a href="/">Mapa ao vivo</a></nav></div>
 <header class="heroi baixo"><h1>Dados abertos das <span>barcas</span></h1><p>Arquivos CSV baixáveis, atualizados em 22/12/2026. Leia os cuidados abaixo antes de usar.</p><svg viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 Q50 4 100 18 T200 18 T300 18 T400 18 T500 18 T600 18 T700 18 T800 18 T900 18 T1000 18 T1100 18 T1200 18 V34 H0Z" fill="currentColor"/></svg></header>
