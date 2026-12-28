@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#06131f">
+<title>Sem conexão — Barcas Rio</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f3ecdf;--tx:#06131f}
+  @media(prefers-color-scheme:dark){:root{--bg:#06131f;--tx:#f3ecdf}}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}
+  img{width:96px;height:96px;border-radius:24px}
+  h1{margin:16px 0 8px;font-size:1.4rem} p{margin:0 0 20px;opacity:.8}
+  button{font:inherit;font-weight:700;padding:10px 22px;border:0;border-radius:999px;background:#ffc24a;color:#06131f}
+</style></head><body><main>
+<img src="/icones/icone-192.png" alt="">
+<h1>Você está sem conexão</h1>
+<p>As posições das barcas são ao vivo, então precisam de internet.<br>Volte a ficar online e tente de novo.</p>
+<button onclick="location.reload()">Tentar de novo</button>
+</main></body></html>

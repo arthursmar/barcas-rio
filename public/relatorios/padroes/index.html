@@ -18,7 +18,14 @@ svg{width:100%;height:auto;display:block}.t{font-size:12px;fill:var(--suave)}.v{
 .card{background:var(--papel);border:1px solid var(--fio);border-radius:18px;padding:16px 18px;margin:14px 0;box-shadow:var(--sombra)}
 .corpo>p{max-width:760px}.sub{color:var(--suave);font-size:14px}
 main{max-width:860px}
-</style></head><body><main>
+</style><link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barcas Rio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));</script>
+</head><body><main>
 <div class="topo"><a href="/relatorios/">← Relatórios</a><nav><a href="/">Mapa ao vivo</a></nav></div>
 <header class="heroi baixo"><h1>Padrões do sistema de <span>barcas</span></h1><p><span id="periodo"></span>, sem reposicionamentos Charitas↔Arariboia e sem as de sinal ruim. Fonte: AISStream. <span id="atual">Dados de 27/11 a 18/12 (reserva).</span></p><svg viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 Q50 4 100 18 T200 18 T300 18 T400 18 T500 18 T600 18 T700 18 T800 18 T900 18 T1000 18 T1100 18 T1200 18 V34 H0Z" fill="currentColor"/></svg></header>
 <div class="corpo">

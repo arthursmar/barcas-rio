@@ -1,0 +1,23 @@
+{
+  "name": "Barcas Rio — chegadas ao vivo",
+  "short_name": "Barcas Rio",
+  "description": "Chegadas e posição das barcas da Baía de Guanabara ao vivo, pelo AIS.",
+  "lang": "pt-BR",
+  "id": "/",
+  "start_url": "/?origem=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06131f",
+  "theme_color": "#06131f",
+  "categories": ["travel", "navigation", "transportation"],
+  "icons": [
+    { "src": "/icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icones/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Frota", "url": "/frota/", "icons": [{ "src": "/icones/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Relatórios", "url": "/relatorios/", "icons": [{ "src": "/icones/icone-192.png", "sizes": "192x192" }] }
+  ]
+}

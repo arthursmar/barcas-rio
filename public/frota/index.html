@@ -41,7 +41,14 @@ td:first-child{font-weight:600;min-width:150px}
 .parte i{display:block;height:12px;border-radius:6px;background:var(--fio);position:relative;overflow:hidden}.parte i u{position:absolute;inset:0 auto 0 0;background:var(--destaque);border-radius:6px}
 .parte span{font:700 12.5px var(--mono);white-space:nowrap}
 @media(max-width:620px){.parte{grid-template-columns:1fr auto}.parte i{grid-column:1/-1;order:3}.heroi{padding:26px 20px 48px}.resumo{margin:-24px 4px 0}th,td{padding:9px 10px}}
-</style></head><body><main>
+</style><link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barcas Rio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));</script>
+</head><body><main>
 <div class="topo"><a href="/">← Mapa ao vivo</a><nav><a href="/relatorios/">Relatórios</a></nav></div>
 <header class="heroi">
 <h1>A frota das <span>barcas</span></h1>
