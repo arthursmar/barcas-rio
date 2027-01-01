@@ -43,6 +43,8 @@ import historico
 # O AISStream fecha em 31/12/2026. O Open Waters aceita o mesmo formato: basta
 # AIS_WS_URL=wss://ais.openwaters.io/v0/stream (e AISSTREAM_API_KEY = token dele).
 WS_URL = os.environ.get("AIS_WS_URL") or "wss://stream.aisstream.io/v0/stream"
+# A Open Waters exige User-Agent nos acessos a partir de 01/02/2027.
+USER_AGENT = "barcas-rio-coletor/1.0 (+https://barcas.rio)"
 # O AISStream pode demorar mais de 30 s para aceitar a conexão
 # (o padrão do websockets é 10 s).
 OPEN_TIMEOUT_S = 90
@@ -255,6 +257,7 @@ async def run(api_key, only_known, ilha_grande):
         try:
             print("Conectando (pode levar até um minuto)…")
             async with websockets.connect(WS_URL, ping_interval=20, ping_timeout=60,
+                                          user_agent_header=USER_AGENT,
                                           open_timeout=OPEN_TIMEOUT_S) as ws:
                 await ws.send(json.dumps(sub))  # precisa sair em até 3 s
                 print(f"Conectado. {len(tracker.barcas)} barca(s) conhecida(s). Aguardando dados…")

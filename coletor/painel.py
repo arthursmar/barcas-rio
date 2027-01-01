@@ -487,7 +487,7 @@ async def ouvir(painel, assinatura):
         try:
             painel.estado("conectando", "pode levar até um minuto")
             async with websockets.connect(base.WS_URL, ping_interval=20, ping_timeout=60,
-                                          close_timeout=5,
+                                          close_timeout=5, user_agent_header=base.USER_AGENT,
                                           open_timeout=base.OPEN_TIMEOUT_S) as ws:
                 await ws.send(json.dumps(assinatura))  # precisa sair em até 3 s
                 conectado_em = time.monotonic()
